@@ -14,11 +14,11 @@ This is a capstone project. **All data is synthetic (made up).**
 | 2 | Calculations, unit tests, synthetic LAS wells | Done |
 | 3 | Supabase login and private data | Done (login in the browser still to be tested by hand) |
 | 4 | Deploy to Vercel | Done: https://quicklook-tau.vercel.app |
-| 5 | AI summary | Not started |
+| 5 | AI summary | Code done and deployed checks pass; needs the API key, then a test by hand |
 | 6 | Security check | Not started |
 
-Login, the wells table and file storage use Supabase. The AI summary is still
-fixed sample text until Stage 5.
+Login, the wells table and file storage use Supabase. The AI summary is
+written by Claude through a server route.
 
 ## Login and private data (Stage 3)
 
@@ -92,6 +92,55 @@ Checked on the live site without logging in: the login page loads, My Wells,
 Upload, a well and its results all redirect to login, no `.env` file is
 served, and the browser code contains only the publishable key. Git history
 was scanned for secret keys before the push and none were found.
+
+## AI summary (Stage 5)
+
+"Explain these results" on the Results screen asks Claude for a short summary.
+
+- **Server only.** The browser calls `POST /api/summary` with the well's id
+  and nothing else. The Anthropic key is read on the server from
+  `ANTHROPIC_API_KEY` and never reaches the browser.
+- **Login required.** The route checks the session's signature. Signed-out
+  requests get 401.
+- **Per-user limit.** 10 summaries an hour and 30 a day for each user. The
+  database checks the limit and records the request in one step
+  (`claim_ai_summary()`); users cannot add, change or delete those records.
+- **Only calculated results are sent.** The server loads the user's own well,
+  recalculates with the tested calculation code and sends net pay, averages,
+  formations and pay intervals. No log curves, no file, no parameters and
+  nothing about the user are sent. Numbers from the browser are never used.
+- **The AI does not calculate or invent numbers.** Every number is formatted
+  before it is sent, the instructions forbid calculating, and the answer is
+  thrown away if it contains any number that was not sent.
+- Well and formation names are cut to 40 ordinary characters before sending.
+- The summary is labelled "AI-generated. Check before use."
+
+Model: `claude-opus-5-6`, low effort, with Anthropic's default fallback if the
+model declines. This model needs 30-day data retention on the Anthropic
+account (the default).
+
+### Set up
+
+- On Vercel: Settings > Environment Variables > add `ANTHROPIC_API_KEY` as
+  **Sensitive** for Production, then redeploy.
+- On your computer: `ant auth login`   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+
+Without a key the button shows "The AI summary is not set up on this server
+yet" and everything else works.
+
+### How it was tested
+
+- Unit tests (`lib/ai-summary.test.ts`): what is sent contains results only;
+  an answer with an invented, calculated or comma-hidden number is rejected;
+  names are cleaned.
+- Database test with two test users, rolled back: 10 requests allowed and the
+  next refused; a user cannot insert, delete or backdate records; each user
+  has their own allowance; requests older than an hour stop counting; the
+  daily limit applies; signed-out calls are refused.
+- Route: signed out 401, forged session cookie 401, another site's origin
+  403, GET 405.
+- **Not tested:** a real summary from the AI, because no API key was
+  available and the login cannot be automated.
 
 ## Calculations and tests
 

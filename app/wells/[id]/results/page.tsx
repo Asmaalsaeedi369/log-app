@@ -6,9 +6,9 @@ import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { LogPlot } from "@/components/LogPlot";
 import { ColourKey, ScaleEditor } from "@/components/ScaleEditor";
-import { btn, DemoStates, Notice, SaveState, Shell, Spinner } from "@/components/ui";
+import { btn, Notice, SaveState, Shell, Spinner } from "@/components/ui";
 import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
-import { getComputed, type Computed } from "@/lib/quicklook";
+import { getComputed } from "@/lib/quicklook";
 import type { ScaleKey } from "@/lib/scales";
 import { useWells } from "@/lib/store";
 import {
@@ -17,6 +17,7 @@ import {
   PARAM_META,
   validateParams,
   type ParamKey,
+  type Well,
 } from "@/lib/well";
 
 function StatCard({ label, value, unit }: { label: string; value: string; unit: string }) {
@@ -31,68 +32,101 @@ function StatCard({ label, value, unit }: { label: string; value: string; unit: 
   );
 }
 
-const AI_STATES = ["ready", "loading", "error", "done"] as const;
-type AiState = (typeof AI_STATES)[number];
+type AiState =
+  | { kind: "ready" }
+  | { kind: "loading" }
+  | { kind: "error"; message: string; canRetry: boolean }
+  | { kind: "done"; text: string };
 
-function AiSummary({ wellName, results }: { wellName: string; results: Computed }) {
-  const [state, setState] = useState<AiState>("ready");
+// Asks the server for a summary. The server recalculates the results from the
+// saved well and sends only those to the AI; nothing is sent from here except
+// the well's id.
+function AiSummary({ well, saved }: { well: Well; saved: boolean }) {
+  const [state, setState] = useState<AiState>({ kind: "ready" });
+  // The well object is replaced whenever a parameter or formation changes.
+  const [summaryOf, setSummaryOf] = useState<Well | null>(null);
+  const stale = state.kind === "done" && summaryOf !== well;
 
-  function explain() {
-    setState("loading");
-    // Stage 1: no AI call yet. Sample text appears after a short wait.
-    setTimeout(() => setState("done"), 1200);
+  async function explain() {
+    setState({ kind: "loading" });
+    try {
+      const response = await fetch("/api/summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wellId: well.id }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        summary?: unknown;
+        message?: unknown;
+      } | null;
+      if (response.ok && typeof body?.summary === "string") {
+        setSummaryOf(well);
+        setState({ kind: "done", text: body.summary });
+        return;
+      }
+      setState({
+        kind: "error",
+        message:
+          typeof body?.message === "string"
+            ? body.message
+            : "Could not get a summary. Your results are not affected.",
+        // Trying again does not help when the limit is reached or it is not set up.
+        canRetry: ![401, 429, 503].includes(response.status),
+      });
+    } catch {
+      setState({
+        kind: "error",
+        message: "Could not reach the server. Check your connection and try again.",
+        canRetry: true,
+      });
+    }
   }
 
-  const count = results.intervals.length;
-  const sampleText =
-    results.netPay > 0
-      ? `${wellName} shows ${fmt(results.netPay, 1)} ft of net pay in ${count} ${count === 1 ? "interval" : "intervals"}. Average porosity is ${fmt(results.avgPhi, 2)} v/v and average water saturation is ${fmt(results.avgSw, 2)} v/v, with an average shale volume of ${fmt(results.avgVsh, 2)} v/v. These are quick-look values and depend on the chosen parameters, especially Rw and the cutoffs.`
-      : `${wellName} shows no net pay with the current cutoffs. Either the clean intervals are water-bearing or the rock is too shaly. Check Rw, GR clean, GR shale and the cutoffs before drawing a conclusion.`;
+  const ask = (label: string, style: string) => (
+    <button type="button" onClick={explain} disabled={!saved} className={`${style} mt-3`}>
+      {saved ? label : "Saving your changes…"}
+    </button>
+  );
 
   return (
     <section className="panel p-4">
       <h2 className="text-lg font-bold">AI summary</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        Only the calculated results are sent to the AI: no log curves and no
+        file. Up to 10 summaries an hour.
+      </p>
 
-      {state === "ready" ? (
-        <button type="button" onClick={explain} className={`${btn.secondary} mt-3 w-full`}>
-          Explain these results
-        </button>
-      ) : null}
+      {state.kind === "ready" ? ask("Explain these results", `${btn.secondary} w-full`) : null}
 
-      {state === "loading" ? (
+      {state.kind === "loading" ? (
         <p role="status" className="mt-3 flex min-h-11 items-center gap-2 font-semibold text-slate-700">
           <Spinner /> Writing a summary…
         </p>
       ) : null}
 
-      {state === "error" ? (
+      {state.kind === "error" ? (
         <div className="mt-3">
-          <Notice tone="error" title="Could not get a summary">
-            <p>Your results are not affected.</p>
-            <button type="button" onClick={explain} className={`${btn.plain} mt-3`}>
-              Retry
-            </button>
+          <Notice tone="error" title="No summary">
+            <p>{state.message}</p>
+            {state.canRetry ? ask("Try again", btn.plain) : null}
           </Notice>
         </div>
       ) : null}
 
-      {state === "done" ? (
+      {state.kind === "done" ? (
         <div className="mt-3">
           <p className="inline-block rounded-full border border-slate-500 px-3 py-1 text-sm font-semibold">
             AI-generated. Check before use.
           </p>
-          <p className="mt-3 leading-relaxed">{sampleText}</p>
-          <p className="mt-3 text-sm text-slate-600">
-            Stage 1: this is fixed sample text. The real AI is connected in
-            Stage 5.
-          </p>
-          <button type="button" onClick={explain} className={`${btn.plain} mt-3`}>
-            Explain again
-          </button>
+          {stale ? (
+            <p role="status" className="mt-2 text-sm font-semibold text-red-800">
+              The results have changed since this summary was written.
+            </p>
+          ) : null}
+          <p className={`mt-3 leading-relaxed ${stale ? "text-slate-500" : ""}`}>{state.text}</p>
+          {ask("Explain again", btn.plain)}
         </div>
       ) : null}
-
-      <DemoStates options={AI_STATES} value={state} onChange={setState} />
     </section>
   );
 }
@@ -302,7 +336,7 @@ export default function ResultsPage() {
             <ExportButtons well={well} />
           </section>
 
-          <AiSummary key={well.id} wellName={well.name} results={results} />
+          <AiSummary key={well.id} well={well} saved={saving === "saved"} />
         </div>
 
         <section className="panel p-4">

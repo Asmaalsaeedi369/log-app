@@ -92,3 +92,14 @@ export async function removeWell(supabase: SupabaseClient, userId: string, wellI
   if (error) throw new Error("Could not delete the well");
   await supabase.storage.from(LAS_BUCKET).remove([`${userId}/${wellId}.las`]);
 }
+
+// One well by id, or null if it does not exist or is not the user's.
+export async function loadWell(supabase: SupabaseClient, wellId: string): Promise<Well | null> {
+  const { data, error } = await supabase
+    .from("wells")
+    .select("id, name, file_name, file_path, zones")
+    .eq("id", wellId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return loadOne(supabase, data as Row);
+}
