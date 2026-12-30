@@ -12,7 +12,7 @@ This is a capstone project. **All data is synthetic (made up).**
 | --- | --- | --- |
 | 1 | Clickable screens with sample data | Done |
 | 2 | Calculations, unit tests, synthetic LAS wells | Done |
-| 3 | Supabase login and private data | Code written; waiting for the Supabase project |
+| 3 | Supabase login and private data | Done (login in the browser still to be tested by hand) |
 | 4 | Deploy to Vercel | Not started |
 | 5 | AI summary | Not started |
 | 6 | Security check | Not started |
@@ -34,6 +34,33 @@ fixed sample text until Stage 5.
   can read, add, change and delete only their own rows and files. Signed-out
   visitors can reach nothing.
 - The SQL for all of this is in `supabase/migrations/`.
+
+### How it was tested
+
+A database test created two test users, A and B, and acted as each in turn.
+Everything was rolled back afterwards, so no test data was left.
+
+| Check | Result |
+| --- | --- |
+| A sees own well and file | Yes |
+| B sees A's wells or files | 0 rows |
+| B changes or deletes A's well | 0 rows changed |
+| B adds a well in A's name | Refused |
+| B adds a row that points at A's file | Refused |
+| B uploads into, moves or deletes in A's folder | Refused |
+| Signed-out visitor reads wells or files | Refused |
+
+Sign up, log in, log out and password reset in the browser were not tested
+automatically.
+
+### Shared Supabase project
+
+The free plan allows two projects, so QuickLook shares one Supabase project
+with another app of the same owner. QuickLook uses only the `wells` table and
+the `las-files` bucket. The two apps share user accounts: an account made in
+one can log in to the other, but row level security still limits each user to
+their own rows and files. Sign-up does not need email confirmation in this
+project.
 
 ### Set up
 
