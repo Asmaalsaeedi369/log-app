@@ -21,7 +21,7 @@ import {
 
 function StatCard({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
-    <div className="rounded-lg border border-slate-300 bg-white p-4">
+    <div className="panel p-4">
       <p className="text-sm font-semibold text-slate-700">{label}</p>
       <p className="mt-1 font-mono text-3xl font-bold">
         {value}
@@ -50,7 +50,7 @@ function AiSummary({ wellName, results }: { wellName: string; results: Computed 
       : `${wellName} shows no net pay with the current cutoffs. Either the clean intervals are water-bearing or the rock is too shaly. Check Rw, GR clean, GR shale and the cutoffs before drawing a conclusion.`;
 
   return (
-    <section className="rounded-lg border border-slate-300 bg-white p-4">
+    <section className="panel p-4">
       <h2 className="text-lg font-bold">AI summary</h2>
 
       {state === "ready" ? (
@@ -199,11 +199,11 @@ export default function ResultsPage() {
           </div>
           <p className="text-sm text-slate-600">Averages are over pay samples only.</p>
 
-          <section className="rounded-lg border border-slate-300 bg-white p-4">
+          <section className="panel p-4">
             <h2 className="text-lg font-bold">Interpretation</h2>
             <p className="mb-2 mt-1 text-sm text-slate-600">
               Lithology with fluids, shale volume, porosity and water
-              saturation against depth. Drag a green handle to change a
+              saturation against depth. Drag an amber handle to change a
               cutoff. Tap a scale to change its numbers.
             </p>
             <ColourKey />
@@ -219,7 +219,7 @@ export default function ResultsPage() {
             </div>
           </section>
 
-          <section className="rounded-lg border border-slate-300 bg-white p-4">
+          <section className="panel p-4">
             <h2 className="text-lg font-bold">Pay intervals</h2>
             {noPay ? (
               <p className="mt-2 text-slate-700">None.</p>
@@ -245,7 +245,7 @@ export default function ResultsPage() {
             )}
           </section>
 
-          <section className="rounded-lg border border-slate-300 bg-white p-4">
+          <section className="panel p-4">
             <h2 className="text-lg font-bold">Export</h2>
             <p className="mb-3 mt-1 text-sm text-slate-600">
               Vsh, PHIE, Sw and lithology for the whole log, with the
@@ -257,7 +257,7 @@ export default function ResultsPage() {
           <AiSummary key={well.id} wellName={well.name} results={results} />
         </div>
 
-        <section className="rounded-lg border border-slate-300 bg-white p-4">
+        <section className="panel p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold">Parameters</h2>
             <button type="button" onClick={reset} className={`${btn.plain} px-3 text-sm`}>
@@ -278,7 +278,7 @@ export default function ResultsPage() {
                 className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${
                   z.id === zone.id
                     ? "border-accent bg-accent text-white"
-                    : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                    : "border-clay bg-white text-slate-900 hover:bg-hi-soft"
                 }`}
               >
                 {z.name}
@@ -300,7 +300,7 @@ export default function ResultsPage() {
                 className={`min-h-11 rounded-lg border-2 px-1 text-sm font-semibold ${
                   zone.matrix === matrix
                     ? "border-accent bg-accent text-white"
-                    : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                    : "border-clay bg-white text-slate-900 hover:bg-hi-soft"
                 }`}
               >
                 {MATRIX[matrix].label}
@@ -328,7 +328,7 @@ export default function ResultsPage() {
                         type="button"
                         aria-label={`Decrease ${p.label}`}
                         onClick={() => stepValue(p.key, -1)}
-                        className="inline-flex size-11 items-center justify-center rounded-lg border-2 border-slate-400 text-2xl font-bold hover:bg-slate-100"
+                        className="inline-flex size-11 items-center justify-center rounded-lg border-2 border-clay text-2xl font-bold hover:bg-hi-soft"
                       >
                         −
                       </button>
@@ -344,14 +344,14 @@ export default function ResultsPage() {
                         className={`h-11 w-20 rounded-lg border-2 bg-white text-center font-mono text-base font-bold focus:outline-none ${
                           error
                             ? "border-red-700 text-red-800"
-                            : "border-slate-400 focus:border-accent"
+                            : "border-clay focus:border-accent"
                         }`}
                       />
                       <button
                         type="button"
                         aria-label={`Increase ${p.label}`}
                         onClick={() => stepValue(p.key, 1)}
-                        className="inline-flex size-11 items-center justify-center rounded-lg border-2 border-slate-400 text-2xl font-bold hover:bg-slate-100"
+                        className="inline-flex size-11 items-center justify-center rounded-lg border-2 border-clay text-2xl font-bold hover:bg-hi-soft"
                       >
                         +
                       </button>

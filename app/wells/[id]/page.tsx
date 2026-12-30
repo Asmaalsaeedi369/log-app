@@ -25,7 +25,7 @@ function Reading({ label, value, unit }: { label: string; value: string; unit: s
 
 function MiniStat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
-    <div className="rounded-lg border border-slate-300 bg-white px-2 py-2">
+    <div className="panel px-2 py-2">
       <p className="text-xs font-semibold text-slate-700">{label}</p>
       <p className="font-mono text-lg font-bold leading-tight">
         {value}
@@ -132,7 +132,7 @@ export default function WellViewPage() {
       </div>
 
       <p className="mt-2 text-sm text-slate-700">
-        Drag a green handle sideways to change that formation&apos;s
+        Drag an amber handle sideways to change that formation&apos;s
         GR clean, GR shale or cutoff. Tap the Formation track to add a top;
         drag a top to move it. Tap a scale in a track header to change its
         numbers. Tap the log to read values. Scroll sideways for more tracks.
@@ -154,7 +154,7 @@ export default function WellViewPage() {
       </div>
 
       {i !== null ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-slate-900 bg-white">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t-4 border-accent bg-white">
           <div className="mx-auto max-w-5xl px-4 py-2">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-sm font-bold">
@@ -170,7 +170,7 @@ export default function WellViewPage() {
                 type="button"
                 aria-label="Close readout"
                 onClick={() => setSelected(null)}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-slate-400 text-xl"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-clay text-xl"
               >
                 ×
               </button>
@@ -213,7 +213,7 @@ export default function WellViewPage() {
               <input
                 value={editing.name}
                 onChange={(e) => renameZone(well.id, editing.id, e.target.value)}
-                className="mt-1 block min-h-12 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-base focus:border-accent focus:outline-none"
+                className="mt-1 block min-h-12 w-full rounded-lg border-2 border-clay bg-white px-3 text-base focus:border-accent focus:outline-none"
               />
             </label>
             <p className="mt-3 text-sm font-semibold">Rock (matrix)</p>
@@ -227,7 +227,7 @@ export default function WellViewPage() {
                   className={`min-h-11 rounded-lg border-2 px-1 text-sm font-semibold ${
                     editing.matrix === matrix
                       ? "border-accent bg-accent text-white"
-                      : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                      : "border-clay bg-white text-slate-900 hover:bg-hi-soft"
                   }`}
                 >
                   {MATRIX[matrix].label}

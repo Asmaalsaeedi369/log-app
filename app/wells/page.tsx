@@ -84,7 +84,7 @@ export default function WellsPage() {
             </button>
           </Notice>
         ) : list.length === 0 ? (
-          <div className="rounded-lg border-2 border-dashed border-slate-400 bg-white px-4 py-10 text-center">
+          <div className="rounded-lg border-2 border-dashed border-clay bg-white px-4 py-10 text-center">
             <p className="text-lg font-bold">No wells yet</p>
             <p className="mt-1 text-slate-700">
               Upload LAS files, or try a sample well to see how it works.
@@ -98,7 +98,7 @@ export default function WellsPage() {
                 <li key={well.id}>
                   <Link
                     href={`/wells/${well.id}`}
-                    className="block rounded-lg border border-slate-300 bg-white p-4 hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                    className="panel block p-4 focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <p className="truncate text-lg font-bold">{well.name}</p>
                     <p className="mt-1 font-mono text-sm text-slate-700">

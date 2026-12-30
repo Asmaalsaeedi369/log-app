@@ -3,9 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Hero } from "@/components/Hero";
-import { btn, DemoStates, Notice, Spinner } from "@/components/ui";
+import { btn, DemoStates, Notice, Spinner, Strata } from "@/components/ui";
 
-const DEMO = ["normal", "loading", "wrong password", "email already used"] as const;
+const DEMO = [
+  "normal",
+  "loading",
+  "wrong password",
+  "email already used",
+] as const;
 type Demo = (typeof DEMO)[number];
 type Mode = "login" | "signup" | "reset";
 
@@ -80,109 +85,146 @@ export default function LoginPage() {
   }
 
   const inputClass =
-    "mt-1 block min-h-12 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-base focus:border-accent focus:outline-none";
+    "mt-1 block min-h-12 w-full rounded-lg border-2 border-clay bg-white px-3 text-base focus:border-accent focus:outline-none";
   const linkClass =
     "inline-flex min-h-11 items-center gap-2 text-base font-semibold text-accent underline disabled:opacity-50";
 
   const heading =
-    mode === "login" ? "Log in" : mode === "signup" ? "Create your account" : "Reset your password";
+    mode === "login"
+      ? "Log in"
+      : mode === "signup"
+        ? "Create your account"
+        : "Reset your password";
   const action =
-    mode === "login" ? "Log in" : mode === "signup" ? "Sign up" : "Send reset link";
+    mode === "login"
+      ? "Log in"
+      : mode === "signup"
+        ? "Sign up"
+        : "Send reset link";
   const working =
-    mode === "login" ? "Logging in…" : mode === "signup" ? "Creating account…" : "Sending…";
+    mode === "login"
+      ? "Logging in…"
+      : mode === "signup"
+        ? "Creating account…"
+        : "Sending…";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6">
-      <Hero />
-      <p className="mt-4 text-3xl font-bold text-accent">QuickLook</p>
-      <p className="mt-1 text-slate-700">A fast first look at a well.</p>
+    <main className="mx-auto grid min-h-dvh w-full max-w-md content-center gap-6 px-4 py-6 lg:max-w-5xl lg:grid-cols-[3fr_2fr] lg:items-center">
+      <div>
+        <Hero />
+        <p className="mt-4 text-3xl font-extrabold uppercase tracking-wider text-accent">
+          QuickLook
+        </p>
+        <p className="mt-1 text-slate-700">A fast first look at a well.</p>
+      </div>
 
-      <h1 className="mt-6 text-xl font-bold">{heading}</h1>
+      <div>
+        <div className="overflow-hidden rounded-xl border border-clay bg-white">
+          <div className="bg-accent px-4 py-3 text-white">
+            <h1 className="text-base font-extrabold uppercase tracking-wider">
+              {heading}
+            </h1>
+          </div>
+          <Strata />
+          <div className="p-4">
+            <form onSubmit={submit} noValidate className="space-y-4">
+              {demo === "wrong password" ? (
+                <Notice tone="error" title="Wrong email or password">
+                  Check both and try again, or reset your password.
+                </Notice>
+              ) : null}
+              {demo === "email already used" ? (
+                <Notice tone="error" title="This email already has an account">
+                  Log in instead, or use a different email.
+                </Notice>
+              ) : null}
+              {fieldError ? <Notice tone="error" title={fieldError} /> : null}
+              {resetSent ? (
+                <Notice tone="success" title="Check your email">
+                  If this email has an account, a reset link is on its way.
+                  (Stage 1: no email is really sent yet.)
+                </Notice>
+              ) : null}
 
-      <form onSubmit={submit} noValidate className="mt-4 space-y-4">
-        {demo === "wrong password" ? (
-          <Notice tone="error" title="Wrong email or password">
-            Check both and try again, or reset your password.
-          </Notice>
-        ) : null}
-        {demo === "email already used" ? (
-          <Notice tone="error" title="This email already has an account">
-            Log in instead, or use a different email.
-          </Notice>
-        ) : null}
-        {fieldError ? <Notice tone="error" title={fieldError} /> : null}
-        {resetSent ? (
-          <Notice tone="success" title="Check your email">
-            If this email has an account, a reset link is on its way. (Stage 1:
-            no email is really sent yet.)
-          </Notice>
-        ) : null}
+              {mode === "reset" ? (
+                <p className="text-slate-700">
+                  Enter your email and we will send you a link to choose a new
+                  password.
+                </p>
+              ) : null}
 
-        {mode === "reset" ? (
-          <p className="text-slate-700">
-            Enter your email and we will send you a link to choose a new
-            password.
-          </p>
-        ) : null}
+              <label className="block text-sm font-semibold">
+                Email
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading}
+                  className={inputClass}
+                />
+              </label>
 
-        <label className="block text-sm font-semibold">
-          Email
-          <input
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={loading}
-            className={inputClass}
-          />
-        </label>
+              {mode !== "reset" ? (
+                <label className="block text-sm font-semibold">
+                  Password
+                  <input
+                    type="password"
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={loading}
+                    className={inputClass}
+                  />
+                </label>
+              ) : null}
 
-        {mode !== "reset" ? (
-          <label className="block text-sm font-semibold">
-            Password
-            <input
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              {mode === "login" ? (
+                <button
+                  type="button"
+                  onClick={() => go("reset")}
+                  disabled={loading}
+                  className={linkClass}
+                >
+                  <KeyIcon />
+                  Forgot password?
+                </button>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className={`${btn.primary} w-full`}
+              >
+                {loading ? <Spinner /> : null}
+                {loading ? working : action}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={() => go(mode === "login" ? "signup" : "login")}
               disabled={loading}
-              className={inputClass}
-            />
-          </label>
-        ) : null}
+              className={`${linkClass} mt-2 justify-center`}
+            >
+              {mode === "login"
+                ? "New here? Create an account"
+                : mode === "signup"
+                  ? "Already have an account? Log in"
+                  : "Back to log in"}
+            </button>
+          </div>
+        </div>
 
-        {mode === "login" ? (
-          <button type="button" onClick={() => go("reset")} disabled={loading} className={linkClass}>
-            <KeyIcon />
-            Forgot password?
-          </button>
-        ) : null}
+        <p className="mt-4 text-sm text-slate-600">
+          Stage 1: there is no real login yet. Any email and a password of 6 or
+          more characters will let you in.
+        </p>
 
-        <button type="submit" disabled={loading} className={`${btn.primary} w-full`}>
-          {loading ? <Spinner /> : null}
-          {loading ? working : action}
-        </button>
-      </form>
-
-      <button
-        type="button"
-        onClick={() => go(mode === "login" ? "signup" : "login")}
-        disabled={loading}
-        className={`${linkClass} mt-2 justify-center`}
-      >
-        {mode === "login"
-          ? "New here? Create an account"
-          : mode === "signup"
-            ? "Already have an account? Log in"
-            : "Back to log in"}
-      </button>
-
-      <p className="mt-4 text-sm text-slate-600">
-        Stage 1: there is no real login yet. Any email and a password of 6 or
-        more characters will let you in.
-      </p>
-
-      <DemoStates options={DEMO} value={demo} onChange={showDemo} />
+        <DemoStates options={DEMO} value={demo} onChange={showDemo} />
+      </div>
     </main>
   );
 }

@@ -2,15 +2,26 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50";
 
 export const btn = {
-  primary: `${base} bg-accent text-white hover:bg-accent-dark`,
+  primary: `${base} border-2 border-hi-dark bg-hi text-accent-dark hover:bg-hi-dark`,
   secondary: `${base} border-2 border-accent bg-white text-accent hover:bg-accent-soft`,
   danger: `${base} border-2 border-red-700 bg-white text-red-700 hover:bg-red-50`,
   dangerSolid: `${base} bg-red-700 text-white hover:bg-red-800`,
-  plain: `${base} border-2 border-slate-400 bg-white text-slate-900 hover:bg-slate-100`,
+  plain: `${base} border-2 border-clay bg-white text-slate-900 hover:bg-hi-soft`,
 };
+
+// Three thin rock layers under the header.
+export function Strata() {
+  return (
+    <div aria-hidden>
+      <div className="h-1 bg-hi" />
+      <div className="h-1 bg-[#c9a472]" />
+      <div className="h-1 bg-[#6b4a2f]" />
+    </div>
+  );
+}
 
 export function Shell({
   title,
@@ -28,20 +39,23 @@ export function Shell({
   const width = wide ? "max-w-5xl" : "max-w-3xl";
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-slate-300 bg-white">
+      <header className="sticky top-0 z-20 bg-accent text-white">
         <div className={`mx-auto flex h-14 w-full items-center gap-2 px-4 ${width}`}>
           {backHref ? (
             <Link
               href={backHref}
               aria-label="Back"
-              className="-ml-2 inline-flex size-11 items-center justify-center rounded-lg text-3xl leading-none text-slate-700 hover:bg-slate-100"
+              className="-ml-2 inline-flex size-11 items-center justify-center rounded-lg text-3xl leading-none text-white hover:bg-accent-dark"
             >
               ‹
             </Link>
           ) : null}
-          <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-base font-extrabold uppercase tracking-wider">
+            {title}
+          </h1>
           {action}
         </div>
+        <Strata />
       </header>
       <main className={`mx-auto w-full flex-1 px-4 py-4 ${width}`}>{children}</main>
     </div>
@@ -59,7 +73,7 @@ export function Notice({
 }) {
   const styles = {
     error: "border-red-700 bg-red-50 text-red-900",
-    info: "border-slate-500 bg-white text-slate-900",
+    info: "border-hi-dark bg-hi-soft text-slate-900",
     success: "border-accent bg-accent-soft text-slate-900",
   }[tone];
   return (
@@ -94,7 +108,7 @@ export function DemoStates<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <section className="mt-8 rounded-lg border-2 border-dashed border-slate-400 p-3">
+    <section className="mt-8 rounded-lg border-2 border-dashed border-clay p-3">
       <p className="text-sm font-semibold text-slate-700">
         Stage 1 preview: show a state
       </p>
@@ -108,7 +122,7 @@ export function DemoStates<T extends string>({
             className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${
               option === value
                 ? "border-slate-900 bg-slate-900 text-white"
-                : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                : "border-clay bg-white text-slate-900 hover:bg-hi-soft"
             }`}
           >
             {option}

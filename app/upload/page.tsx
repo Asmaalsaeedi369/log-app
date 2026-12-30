@@ -86,7 +86,7 @@ export default function UploadPage() {
   return (
     <Shell title="Upload wells" backHref="/wells">
       <div className="space-y-4">
-        <div className="rounded-lg border border-slate-300 bg-white p-4">
+        <div className="panel p-4">
           <p className="font-semibold">LAS files</p>
           <p className="mt-1 text-sm text-slate-700">
             You can choose several files at once. LAS 2.0, unwrapped, depth in
@@ -134,7 +134,7 @@ export default function UploadPage() {
                     aria-label={`Remove ${item.fileName}`}
                     disabled={busy !== null}
                     onClick={() => remove(item.fileName)}
-                    className="-mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-xl text-slate-700 hover:bg-slate-100"
+                    className="-mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-xl text-slate-700 hover:bg-hi-soft"
                   >
                     ×
                   </button>
@@ -206,7 +206,7 @@ export default function UploadPage() {
           </>
         ) : null}
 
-        <details className="rounded-lg border border-slate-300 bg-white p-4">
+        <details className="panel p-4">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">
             Test files (synthetic)
           </summary>

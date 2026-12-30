@@ -142,7 +142,7 @@ function ScaleRow({
       type="button"
       onClick={onEdit}
       aria-label={`Change the ${name} scale, now ${left} to ${right} ${unit}`}
-      className="block w-full rounded-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-accent"
+      className="block w-full rounded-sm hover:bg-hi-soft focus-visible:outline-2 focus-visible:outline-accent"
       style={{ color }}
     >
       {body}
@@ -216,7 +216,7 @@ function CutLine({
         onPointerMove={move}
         onKeyDown={key}
       >
-        <span className="whitespace-nowrap rounded-full border border-white bg-accent px-2 py-1 font-mono text-[11px] font-bold text-white">
+        <span className="whitespace-nowrap rounded-full border border-accent-dark bg-hi px-2 py-1 font-mono text-[11px] font-bold text-accent-dark">
           {label}
         </span>
       </button>
@@ -303,7 +303,7 @@ function FormationTrack({
           onPointerMove={(e) => drag(e, zone.id)}
           onKeyDown={(e) => key(e, zone)}
         >
-          <span className="whitespace-nowrap rounded-full border border-white bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+          <span className="whitespace-nowrap rounded-full border border-white bg-accent px-2 py-0.5 font-mono text-[11px] font-bold text-white">
             ↕ {zone.top.toFixed(1)}
           </span>
         </button>
@@ -704,7 +704,7 @@ export function LogPlot({
   );
 
   return (
-    <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-500 bg-white">
+    <div className="max-h-[72dvh] overflow-auto rounded-xl border-4 border-accent bg-white">
       <div style={{ minWidth: layout.minWidth }}>
         {/* Track headers stay visible while the log scrolls. */}
         <div

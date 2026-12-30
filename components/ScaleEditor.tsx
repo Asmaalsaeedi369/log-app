@@ -60,7 +60,7 @@ export function ScaleEditor({ scaleKey, onClose }: { scaleKey: ScaleKey; onClose
   }
 
   const field =
-    "mt-1 block h-12 w-full rounded-lg border-2 border-slate-400 bg-white px-3 font-mono text-base font-bold focus:border-accent focus:outline-none";
+    "mt-1 block h-12 w-full rounded-lg border-2 border-clay bg-white px-3 font-mono text-base font-bold focus:border-accent focus:outline-none";
 
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center bg-slate-900/60 p-4 sm:items-center">

@@ -23,7 +23,7 @@ const COLOR = {
   grey: "#64748b",
   grid: "#e2e8f0",
   gridDark: "#94a3b8",
-  accent: "#0f766e",
+  accent: "#12325e",
   pay: "#99f6e4",
   gr: "#15803d",
   vsh: "#57534e",

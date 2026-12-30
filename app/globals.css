@@ -3,13 +3,33 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  /* The one accent colour of the app. */
-  --color-accent: #0f766e;
-  --color-accent-dark: #115e59;
-  --color-accent-soft: #ccfbf1;
+  /* Navy: headers, frames and anything "selected". */
+  --color-accent: #12325e;
+  --color-accent-dark: #0b2244;
+  --color-accent-soft: #e3ebf6;
+  /* Amber: the one bright colour, for the main action and the log handles. */
+  --color-hi: #f59e0b;
+  --color-hi-dark: #d97706;
+  --color-hi-soft: #fef3c7;
+  /* Earth tones for the page and for borders. */
+  --color-sand: #f4eee3;
+  --color-clay: #c9b79b;
 }
 
 body {
-  background: #f8fafc;
+  background: var(--color-sand);
   color: #0f172a;
+}
+
+@layer components {
+  /* A framed card, like an inset panel: white with a navy top edge. */
+  .panel {
+    background: #ffffff;
+    border: 1px solid var(--color-clay);
+    border-top: 4px solid var(--color-accent);
+    border-radius: 0.75rem;
+  }
+  a.panel:hover {
+    background: var(--color-hi-soft);
+  }
 }
