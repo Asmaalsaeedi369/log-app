@@ -47,6 +47,16 @@ dashed "Stage 1 preview" boxes let you see each state of a screen.
 - In a LAS file the matrix can follow a formation top:
   `FORMATION: Reef @ 9120.0 | MATRIX=limestone`.
 
+## Fluids and scales
+
+- The pore space is coloured by fluid: water is PHIE x Sw, and the rest is
+  hydrocarbon. The hydrocarbon is shown as gas where density porosity is more
+  than 0.04 v/v above neutron porosity (crossover), otherwise as oil. This is
+  a quick-look flag, not a fluid identification.
+- Tap a scale in a track header to change its left and right numbers. Scales
+  apply to every well and reset when the page is refreshed.
+- The Results screen shows lithology, Vsh, PHIE and Sw as tracks.
+
 ## Export
 
 "Export LAS" and "Export PDF" (Well View and Results) save Vsh, PHIE, Sw, the
@@ -55,10 +65,10 @@ and parameters used. The LAS export can be uploaded back into QuickLook.
 
 ## Test files
 
-`npm run make-wells` writes synthetic LAS files to `public/samples`: seven good
+`npm run make-wells` writes synthetic LAS files to `public/samples`: eight good
 wells (clear pay, water-bearing, mostly shale, two formations with a hot sand,
 one with NULL gaps and washouts, a dolomite and limestone reservoir under
-anhydrite and salt, and a sandstone over a limestone) and three files that must be rejected.
+anhydrite and salt, a sandstone over a limestone, and a sand with gas over oil over water) and three files that must be rejected.
 They can be downloaded from the Upload screen.
 
 ## Run it

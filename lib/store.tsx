@@ -15,6 +15,7 @@ import {
 } from "react";
 import { parseLas, type ParsedLas } from "./las";
 import { MATRIX, type Matrix } from "./lithology";
+import { DEFAULT_SCALES, type Scale, type ScaleKey, type Scales } from "./scales";
 import { DEFAULT_PARAMS, type Params, type Well, type Zone } from "./well";
 
 export const SAMPLE_FILES = [
@@ -25,6 +26,7 @@ export const SAMPLE_FILES = [
   "falcon-5-nulls-washout.las",
   "falcon-6-carbonate-evaporite.las",
   "falcon-7-sand-over-limestone.las",
+  "falcon-8-gas-oil-water.las",
 ];
 
 export const BAD_TEST_FILES = [
@@ -36,6 +38,9 @@ export const BAD_TEST_FILES = [
 type WellsStore = {
   wells: Well[];
   status: "loading" | "ready" | "error";
+  scales: Scales; // track scales, shared by all wells
+  setScale: (key: ScaleKey, scale: Scale) => void;
+  resetScales: () => void;
   addParsedWells: (items: { parsed: ParsedLas; fileName: string }[]) => string[];
   addSampleWell: () => Promise<string>;
   deleteWell: (id: string) => void;
@@ -58,7 +63,13 @@ async function fetchSample(fileName: string): Promise<ParsedLas> {
 export function WellsProvider({ children }: { children: ReactNode }) {
   const [wells, setWells] = useState<Well[]>([]);
   const [status, setStatus] = useState<WellsStore["status"]>("loading");
+  const [scales, setScales] = useState<Scales>(DEFAULT_SCALES);
   const nextId = useRef(1);
+
+  const setScale = useCallback<WellsStore["setScale"]>((key, scale) => {
+    setScales((current) => ({ ...current, [key]: scale }));
+  }, []);
+  const resetScales = useCallback(() => setScales(DEFAULT_SCALES), []);
   const nextSample = useRef(2);
   const started = useRef(false);
 
@@ -217,6 +228,9 @@ export function WellsProvider({ children }: { children: ReactNode }) {
     () => ({
       wells,
       status,
+      scales,
+      setScale,
+      resetScales,
       addParsedWells,
       addSampleWell,
       deleteWell,
@@ -230,6 +244,9 @@ export function WellsProvider({ children }: { children: ReactNode }) {
     [
       wells,
       status,
+      scales,
+      setScale,
+      resetScales,
       addParsedWells,
       addSampleWell,
       deleteWell,

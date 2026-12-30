@@ -33,16 +33,31 @@ export const EVAPORITE = {
 
 export const ROCK: Record<Rock, { label: string; color: string }> = {
   sandstone: { label: "Sandstone", color: "#fde047" },
-  limestone: { label: "Limestone", color: "#3b82f6" },
+  limestone: { label: "Limestone", color: "#2563eb" },
   dolomite: { label: "Dolomite", color: "#a855f7" },
   anhydrite: { label: "Anhydrite", color: "#f9a8d4" },
-  salt: { label: "Salt", color: "#86efac" },
+  salt: { label: "Salt", color: "#fed7aa" },
 };
 
 export const ROCK_LIST = Object.keys(ROCK) as Rock[];
 
+// What fills the pore space. Water is PHIE x Sw; the rest is hydrocarbon.
+export type Fluid = "water" | "oil" | "gas";
+
+export const FLUID: Record<Fluid, { label: string; color: string }> = {
+  water: { label: "Water", color: "#bae6fd" },
+  oil: { label: "Oil", color: "#16a34a" },
+  gas: { label: "Gas", color: "#ef4444" },
+};
+
+// Gas flag: gas makes density porosity read high and neutron read low. If
+// density porosity is more than this much above the neutron porosity, the
+// hydrocarbon is shown as gas; otherwise as oil. A quick-look rule only.
+export const GAS_CROSSOVER_MIN = 0.04; // v/v
+
 export const SHALE_COLOR = "#9ca3af";
-export const PORE_COLOR = "#e0f2fe";
+// Pore space where Sw could not be calculated.
+export const PORE_COLOR = "#f1f5f9";
 export const PAY_COLOR = "#99f6e4";
 
 export function parseMatrix(text: string | undefined): Matrix {

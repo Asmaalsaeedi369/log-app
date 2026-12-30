@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
+import { LogPlot } from "@/components/LogPlot";
+import { ColourKey, ScaleEditor } from "@/components/ScaleEditor";
 import { btn, DemoStates, Notice, Shell, Spinner } from "@/components/ui";
 import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
 import { getComputed, type Computed } from "@/lib/quicklook";
+import type { ScaleKey } from "@/lib/scales";
 import { useWells } from "@/lib/store";
 import {
   DEFAULT_PARAMS,
@@ -96,7 +99,8 @@ function AiSummary({ wellName, results }: { wellName: string; results: Computed 
 
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
-  const { wells, status, setParams, setMatrix } = useWells();
+  const { wells, status, scales, setParams, setMatrix } = useWells();
+  const [editingScale, setEditingScale] = useState<ScaleKey | null>(null);
   const well = wells.find((w) => w.id === id);
   const [zoneId, setZoneId] = useState<string | null>(null);
   // Text being typed that is not valid yet, keyed by "zone:param".
@@ -196,6 +200,26 @@ export default function ResultsPage() {
           <p className="text-sm text-slate-600">Averages are over pay samples only.</p>
 
           <section className="rounded-lg border border-slate-300 bg-white p-4">
+            <h2 className="text-lg font-bold">Interpretation</h2>
+            <p className="mb-2 mt-1 text-sm text-slate-600">
+              Lithology with fluids, shale volume, porosity and water
+              saturation against depth. Drag a green handle to change a
+              cutoff. Tap a scale to change its numbers.
+            </p>
+            <ColourKey />
+            <div className="mt-2">
+              <LogPlot
+                well={well}
+                computed={results}
+                scales={scales}
+                mode="interpretation"
+                onParams={(zId, patch) => setParams(well.id, zId, patch)}
+                onEditScale={setEditingScale}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-slate-300 bg-white p-4">
             <h2 className="text-lg font-bold">Pay intervals</h2>
             {noPay ? (
               <p className="mt-2 text-slate-700">None.</p>
@@ -209,7 +233,7 @@ export default function ResultsPage() {
                       </p>
                       <p className="text-sm font-semibold text-slate-700">{p.zone}</p>
                       <p className="font-mono text-sm text-slate-700">
-                        PHIE {fmt(p.phi, 2)} · Sw {fmt(p.sw, 2)} · Vsh {fmt(p.vsh, 2)} v/v
+                        PHIE {fmt(p.phi, 2)} · Sw {fmt(p.sw, 2)} · Vsh {fmt(p.vsh, 2)} v/v · {p.fluid}
                       </p>
                     </div>
                     <p className="shrink-0 font-mono text-lg font-bold text-accent">
@@ -344,6 +368,14 @@ export default function ResultsPage() {
           </ul>
         </section>
       </div>
+
+      {editingScale ? (
+        <ScaleEditor
+          key={editingScale}
+          scaleKey={editingScale}
+          onClose={() => setEditingScale(null)}
+        />
+      ) : null}
     </Shell>
   );
 }

@@ -34,6 +34,9 @@ const shale = { gr: 105, rt: 4, rhob: 2.52, nphi: 0.33, dt: 95, hole: 1.6 };
 //   oil: shallow < medium < deep     wet: shallow > medium > deep
 const INVASION = { oil: { rs: 0.45, rm: 0.7 }, wet: { rs: 5, rm: 2.2 } };
 const oilSand = (rt) => ({ gr: 32, rt, rhob: 2.29, nphi: 0.22, dt: 85, hole: -0.25, inv: "oil" });
+// Gas makes the density read low and the neutron read low, so the two
+// curves cross over.
+const gasSand = { gr: 30, rt: 80, rhob: 2.12, nphi: 0.1, dt: 95, hole: -0.25, inv: "oil" };
 const wetSand = { gr: 34, rt: 1.2, rhob: 2.27, nphi: 0.23, dt: 86, hole: -0.25, inv: "wet" };
 const silt = { gr: 82, rt: 5, rhob: 2.48, nphi: 0.27, dt: 78, hole: 0.4 };
 // A "hot" (radioactive) sand: clean rock, but high gamma ray.
@@ -192,6 +195,25 @@ const WELLS = [
       [8132, 8170, limestone(0.2, 30)],
       [8170, 8215, limestone(0.05, 300)],
       [8215, 8250, limestone(0.17, 1.8)],
+    ],
+  },
+  {
+    file: "falcon-8-gas-oil-water.las",
+    well: "FALCON-8",
+    seed: 108,
+    top: 6000,
+    base: 6300,
+    formations: [
+      ["Cap Shale", 6000],
+      ["Main Sand", 6050],
+      ["Base Shale", 6170],
+    ],
+    layers: [
+      [6000, 6050, shale],
+      [6050, 6085, gasSand],
+      [6085, 6130, oilSand(40)],
+      [6130, 6170, wetSand],
+      [6170, 6300, shale],
     ],
   },
   // Files that should be rejected with a clear message:

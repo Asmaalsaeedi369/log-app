@@ -1,6 +1,7 @@
 // Writes a LAS 2.0 file with the input curves plus the calculated ones:
-// VSH, PHIE, SW, the lithology volumes and a pay flag. At every depth
-// VSH + VSAND + VLIME + VDOLO + VANHY + VSALT + PHIE = 1.
+// VSH, PHIE, SW, the lithology and fluid volumes and a pay flag. At every
+// depth VSH + VSAND + VLIME + VDOLO + VANHY + VSALT + PHIE = 1, and
+// VGAS + VOIL + VWATER = PHIE.
 
 import { MATRIX, ROCK, type Rock } from "./lithology";
 import type { Computed } from "./quicklook";
@@ -9,7 +10,7 @@ import { PARAM_META, type Num, type Well } from "./well";
 const NULL = -999.25;
 
 function headerLine(mnemonic: string, unit: string, data: string, description: string) {
-  return ` ${mnemonic.padEnd(5)}.${unit.padEnd(6)} ${data.padStart(22)} : ${description}`;
+  return ` ${mnemonic.padEnd(6)}.${unit.padEnd(6)} ${data.padStart(22)} : ${description}`;
 }
 
 export function buildLas(well: Well, computed: Computed): string {
@@ -29,6 +30,16 @@ export function buildLas(well: Well, computed: Computed): string {
     ["VANHY", "anhydrite"],
     ["VSALT", "salt"],
   ];
+
+  // Fluid volumes as a fraction of the whole rock. Water is PHIE x Sw; the
+  // rest of the pore space is gas where the gas flag is set, otherwise oil.
+  const fluidVolume = (fluid: "gas" | "oil" | "water"): Num[] =>
+    computed.phie.map((phie, i) => {
+      const sw = computed.sw[i];
+      if (phie === null || sw === null) return null;
+      if (fluid === "water") return phie * sw;
+      return computed.gas[i] === (fluid === "gas") ? phie * (1 - sw) : 0;
+    });
 
   const columns: { name: string; unit: string; description: string; values: Num[] }[] = [
     { name: "GR", unit: "GAPI", description: "Gamma ray", values: c.gr },
@@ -51,6 +62,9 @@ export function buildLas(well: Well, computed: Computed): string {
       description: `QuickLook ${ROCK[rock].label.toLowerCase()} volume`,
       values: volume(rock),
     })),
+    { name: "VGAS", unit: "V/V", description: "QuickLook bulk volume of gas", values: fluidVolume("gas") },
+    { name: "VOIL", unit: "V/V", description: "QuickLook bulk volume of oil", values: fluidVolume("oil") },
+    { name: "VWATER", unit: "V/V", description: "QuickLook bulk volume of water", values: fluidVolume("water") },
     {
       name: "PAY",
       unit: "",

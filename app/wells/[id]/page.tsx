@@ -5,17 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { LogPlot } from "@/components/LogPlot";
+import { ColourKey, ScaleEditor } from "@/components/ScaleEditor";
 import { btn, Notice, Shell } from "@/components/ui";
-import {
-  MATRIX,
-  MATRIX_LIST,
-  PAY_COLOR,
-  PORE_COLOR,
-  ROCK,
-  ROCK_LIST,
-  SHALE_COLOR,
-} from "@/lib/lithology";
+import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
 import { getComputed } from "@/lib/quicklook";
+import type { ScaleKey } from "@/lib/scales";
 import { useWells } from "@/lib/store";
 import { fmt } from "@/lib/well";
 
@@ -47,6 +41,7 @@ export default function WellViewPage() {
   const {
     wells,
     status,
+    scales,
     deleteWell,
     setParams,
     setMatrix,
@@ -59,6 +54,7 @@ export default function WellViewPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [editingZone, setEditingZone] = useState<string | null>(null);
+  const [editingScale, setEditingScale] = useState<ScaleKey | null>(null);
 
   if (!well) {
     if (status === "loading") {
@@ -86,6 +82,16 @@ export default function WellViewPage() {
   const c = well.curves;
   const i = selected;
   const zoneName = i === null ? "" : well.zones[computed.zoneIndex[i]].name;
+
+  // What the pore space holds at the selected depth.
+  const fluid =
+    i === null || computed.sw[i] === null || !computed.phie[i]
+      ? ""
+      : computed.sw[i]! >= 0.995
+        ? "Water"
+        : computed.gas[i]
+          ? "Gas"
+          : "Oil";
 
   const editing = well.zones.find((z) => z.id === editingZone);
   const editingIsFirst = editing?.id === well.zones[0].id;
@@ -121,34 +127,23 @@ export default function WellViewPage() {
         <MiniStat label="Avg Vsh" value={fmt(computed.avgVsh, 2)} unit="v/v" />
       </div>
 
-      <ul aria-label="Colour key" className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        {[
-          { label: "Pay", color: PAY_COLOR },
-          { label: "Shale", color: SHALE_COLOR },
-          ...ROCK_LIST.map((rock) => ROCK[rock]),
-          { label: "Porosity", color: PORE_COLOR },
-        ].map((item) => (
-          <li key={item.label} className="inline-flex items-center gap-1">
-            <span
-              className="inline-block h-3 w-5 border border-slate-600"
-              style={{ background: item.color }}
-            />
-            {item.label}
-          </li>
-        ))}
-      </ul>
+      <div className="mt-3">
+        <ColourKey />
+      </div>
 
       <p className="mt-2 text-sm text-slate-700">
         Drag a green handle sideways to change that formation&apos;s
         GR clean, GR shale or cutoff. Tap the Formation track to add a top;
-        drag a top to move it. Tap the log to read values. Scroll sideways
-        for more tracks.
+        drag a top to move it. Tap a scale in a track header to change its
+        numbers. Tap the log to read values. Scroll sideways for more tracks.
       </p>
 
       <div className="mt-2 pb-40">
         <LogPlot
           well={well}
           computed={computed}
+          scales={scales}
+          onEditScale={setEditingScale}
           selected={selected}
           onSelect={setSelected}
           onParams={(zoneId, patch) => setParams(well.id, zoneId, patch)}
@@ -164,7 +159,8 @@ export default function WellViewPage() {
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-sm font-bold">
                 {fmt(c.depth[i], 1)} ft · {zoneName}
-                {computed.pay[i] ? (
+                {fluid ? <span className="ml-2 font-semibold">· {fluid}</span> : null}
+              {computed.pay[i] ? (
                   <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs text-white">
                     Pay
                   </span>
@@ -263,6 +259,14 @@ export default function WellViewPage() {
             </p>
           </div>
         </div>
+      ) : null}
+
+      {editingScale ? (
+        <ScaleEditor
+          key={editingScale}
+          scaleKey={editingScale}
+          onClose={() => setEditingScale(null)}
+        />
       ) : null}
 
       {confirming ? (

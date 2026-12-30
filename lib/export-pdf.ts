@@ -3,7 +3,7 @@
 // it needs. The PDF is drawn with lines and shapes, so it stays sharp.
 
 import { jsPDF } from "jspdf";
-import { MATRIX, PAY_COLOR, PORE_COLOR, ROCK, ROCK_LIST, SHALE_COLOR } from "./lithology";
+import { FLUID, MATRIX, PAY_COLOR, PORE_COLOR, ROCK, ROCK_LIST, SHALE_COLOR } from "./lithology";
 import type { Computed } from "./quicklook";
 import { fmt, PARAM_META, type Num, type Well } from "./well";
 
@@ -168,15 +168,15 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
   if (computed.intervals.length === 0) {
     text("No pay found with these cutoffs.", MARGIN, y, 9);
   } else {
-    const cols = [0, 150, 240, 320, 390, 450, 510];
-    ["Formation", "Top ft", "Base ft", "Thickness ft", "PHIE", "Sw", "Vsh"].forEach((h, i) =>
+    const cols = [0, 150, 220, 290, 365, 415, 460, 505];
+    ["Formation", "Top ft", "Base ft", "Thickness ft", "PHIE", "Sw", "Vsh", "Fluid"].forEach((h, i) =>
       text(h, MARGIN + cols[i], y, 8, { bold: true }),
     );
     doc.line(MARGIN, y + 4, MARGIN + width, y + 4);
     y += 16;
     const maxRows = Math.floor((PAGE_H - MARGIN - 30 - y) / 13) - 1;
     computed.intervals.slice(0, maxRows).forEach((p) => {
-      const row = [p.zone.slice(0, 30), fmt(p.top, 1), fmt(p.base, 1), fmt(p.thickness, 1), fmt(p.phi, 2), fmt(p.sw, 2), fmt(p.vsh, 2)];
+      const row = [p.zone.slice(0, 30), fmt(p.top, 1), fmt(p.base, 1), fmt(p.thickness, 1), fmt(p.phi, 2), fmt(p.sw, 2), fmt(p.vsh, 2), p.fluid];
       row.forEach((value, i) => text(value, MARGIN + cols[i], y, 8));
       y += 13;
     });
@@ -219,10 +219,12 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
       [PAY_COLOR, "Pay"],
       [SHALE_COLOR, "Shale"],
       ...ROCK_LIST.map((r): [string, string] => [ROCK[r].color, ROCK[r].label.slice(0, 4)]),
-      [PORE_COLOR, "Por"],
+      [FLUID.gas.color, "Gas"],
+      [FLUID.oil.color, "Oil"],
+      [FLUID.water.color, "Wtr"],
     ];
     keyItems.forEach(([color, label], n) => {
-      const x = right - (keyItems.length - n) * 38;
+      const x = right - (keyItems.length - n) * 36;
       doc.setFillColor(color);
       doc.setDrawColor(COLOR.grey);
       doc.setLineWidth(0.4);
@@ -280,7 +282,22 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
         band(here(vshAt), here(sandEnd), ROCK[rock].color);
       }
     }
-    band(sandEnd, (i) => (computed.vsh[i] === null ? null : 1), PORE_COLOR);
+    // Pore space: hydrocarbon (gas or oil) next to the rock, then water.
+    const hcEnd = (i: number) => {
+      const x = sandEnd(i);
+      if (x === null) return null;
+      return Math.min(1, x + (computed.phie[i] ?? 0) * (1 - (computed.sw[i] ?? 1)));
+    };
+    const when = (test: (i: number) => boolean, edge: (i: number) => Num) => (i: number) =>
+      test(i) ? edge(i) : null;
+    const known = (i: number) => computed.sw[i] !== null;
+    const one = (i: number) => (computed.vsh[i] === null ? null : 1);
+    band(when((i) => !known(i), sandEnd), when((i) => !known(i), one), PORE_COLOR);
+    band(when(known, hcEnd), when(known, one), FLUID.water.color);
+    for (const gas of [false, true]) {
+      const here = (i: number) => known(i) && computed.gas[i] === gas;
+      band(when(here, sandEnd), when(here, hcEnd), gas ? FLUID.gas.color : FLUID.oil.color);
+    }
 
     // Depth grid and labels.
     for (let d = Math.ceil(from / 10) * 10; d <= to + 1e-6; d += 10) {
