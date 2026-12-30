@@ -198,6 +198,7 @@ function tinyWell(overrides: Partial<Params> = {}): Well {
     curves: {
       depth: rows.map((_, i) => 1000 + i * 0.5),
       gr: column("gr"),
+      kth: null,
       rt: column("rt"),
       rm: null,
       rs: null,
@@ -208,8 +209,8 @@ function tinyWell(overrides: Partial<Params> = {}): Well {
       bs: null,
     },
     zones: [
-      { id: "a", name: "Upper", top: 1000, matrix: "sandstone", params: { ...P, ...overrides } },
-      { id: "b", name: "Lower", top: 1003, matrix: "sandstone", params: P },
+      { id: "a", name: "Upper", top: 1000, matrix: "sandstone", vshFrom: "gr", params: { ...P, ...overrides } },
+      { id: "b", name: "Lower", top: 1003, matrix: "sandstone", vshFrom: "gr", params: P },
     ],
   };
 }

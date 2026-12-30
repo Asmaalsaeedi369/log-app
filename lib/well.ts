@@ -79,18 +79,24 @@ export function validateParams(p: Params): Partial<Record<ParamKey, string>> {
   return errors;
 }
 
+// Which gamma ray curve gives the shale volume: total GR, or KTH, the
+// uranium-free gamma ray (potassium + thorium) from a spectral tool.
+export type VshSource = "gr" | "kth";
+
 // A formation (zone). It runs from its top to the next formation's top.
 export type Zone = {
   id: string;
   name: string;
   top: number; // ft
   matrix: Matrix; // reservoir rock of this formation
+  vshFrom: VshSource; // GR clean and GR shale apply to this curve
   params: Params;
 };
 
 export type Curves = {
   depth: number[]; // ft
   gr: Num[]; // API
+  kth: Num[] | null; // API, uranium-free gamma ray (optional)
   rt: Num[]; // ohm.m, deep resistivity
   rm: Num[] | null; // ohm.m, medium resistivity (optional)
   rs: Num[] | null; // ohm.m, shallow resistivity (optional)
@@ -112,6 +118,12 @@ export type Well = {
   zones: Zone[]; // sorted by top
 };
 
+// The gamma ray curve a formation uses for Vsh. A well with no KTH curve
+// always uses GR.
+export function vshCurve(well: Well, zone: Zone): Num[] {
+  return zone.vshFrom === "kth" && well.curves.kth ? well.curves.kth : well.curves.gr;
+}
+
 export function fmt(value: Num | undefined, decimals: number): string {
   return value === null || value === undefined ? "—" : value.toFixed(decimals);
 }
@@ -130,6 +142,8 @@ export function wellFromLas(parsed: ParsedLas, id: string, fileName: string): We
     // The first formation always starts at the top of the log.
     top: i === 0 ? Math.min(f.top, parsed.top) : f.top,
     matrix: f.matrix,
+    // A file with a KTH curve uses it for Vsh unless the file says otherwise.
+    vshFrom: parsed.curves.kth ? (f.vsh ?? "kth") : "gr",
     params: { ...DEFAULT_PARAMS, rhoMa: MATRIX[f.matrix].rhoMa },
   }));
   return withShalePicks({
@@ -171,7 +185,15 @@ export function sanitizeZones(raw: unknown, fallback: Zone[], top: number, base:
     }
     if (!ok || Object.keys(validateParams(params)).length > 0) continue;
     seen.add(z.id);
-    zones.push({ id: z.id, name: z.name.slice(0, 80), top: z.top, matrix: z.matrix, params });
+    zones.push({
+      id: z.id,
+      name: z.name.slice(0, 80),
+      top: z.top,
+      matrix: z.matrix,
+      // Wells saved before KTH existed use GR.
+      vshFrom: z.vshFrom === "kth" ? "kth" : "gr",
+      params,
+    });
   }
   if (zones.length === 0) return fallback;
   zones.sort((a, b) => a.top - b.top);

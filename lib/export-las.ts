@@ -47,6 +47,7 @@ export function buildLas(well: Well, computed: Computed): string {
     { name: "RHOB", unit: "G/C3", description: "Bulk density", values: c.rhob },
     { name: "NPHI", unit: "V/V", description: "Neutron porosity (sandstone units)", values: c.nphi },
   ];
+  if (c.kth) columns.push({ name: "KTH", unit: "GAPI", description: "Uranium-free gamma ray", values: c.kth });
   if (c.rm) columns.push({ name: "RM", unit: "OHMM", description: "Medium resistivity", values: c.rm });
   if (c.rs) columns.push({ name: "RS", unit: "OHMM", description: "Shallow resistivity", values: c.rs });
   if (c.dt) columns.push({ name: "DT", unit: "US/F", description: "Sonic", values: c.dt });
@@ -91,7 +92,8 @@ export function buildLas(well: Well, computed: Computed): string {
   out.push(" Exported from QuickLook. Quick-look results: check before use.");
   out.push(` Net pay ${computed.netPay.toFixed(1)} ft. Averages are over pay samples only.`);
   for (const zone of well.zones) {
-    out.push(` FORMATION: ${zone.name} @ ${zone.top.toFixed(1)} | MATRIX=${zone.matrix}`);
+    const vsh = c.kth ? ` | VSH=${zone.vshFrom === "kth" ? "KTH" : "GR"}` : "";
+    out.push(` FORMATION: ${zone.name} @ ${zone.top.toFixed(1)} | MATRIX=${zone.matrix}${vsh}`);
   }
   for (const zone of well.zones) {
     const values = PARAM_META.map((p) => `${p.key}=${zone.params[p.key].toFixed(p.decimals)}`);

@@ -2,13 +2,18 @@
 // The LAS NULL value is always turned into null, never used as a number.
 
 import { parseMatrix, type Matrix } from "./lithology";
-import type { Curves, Num } from "./well";
+import type { Curves, Num, VshSource } from "./well";
 
 export const REQUIRED_CURVES = ["DEPT", "GR", "RT", "RHOB", "NPHI"] as const;
-export const OPTIONAL_CURVES = ["RM", "RS", "DT", "CALI", "BS"] as const;
+export const OPTIONAL_CURVES = ["KTH", "RM", "RS", "DT", "CALI", "BS"] as const;
 
-// Other common names for the medium and shallow resistivity curves.
+// Other common names for the uranium-free gamma ray (KTH) and for the medium
+// and shallow resistivity curves.
 const ALIASES: Record<string, string> = {
+  CGR: "KTH",
+  HCGR: "KTH",
+  GRKT: "KTH",
+  KTHGR: "KTH",
   ILM: "RM",
   LLS: "RM",
   RXO: "RS",
@@ -23,7 +28,7 @@ export type ParsedLas = {
   step: number;
   curves: Curves;
   found: string[]; // curve names QuickLook uses, in display order
-  formations: { name: string; top: number; matrix: Matrix }[];
+  formations: { name: string; top: number; matrix: Matrix; vsh?: VshSource }[];
 };
 
 export class LasError extends Error {
@@ -42,7 +47,7 @@ export function parseLas(text: string, fileName: string): ParsedLas {
   const header: Record<string, { unit: string; data: string }> = {};
   const curveNames: string[] = [];
   const curveUnits: string[] = [];
-  const formations: { name: string; top: number; matrix: Matrix }[] = [];
+  const formations: ParsedLas["formations"] = [];
   const rows: number[][] = [];
 
   for (const raw of text.split(/\r?\n/)) {
@@ -58,10 +63,21 @@ export function parseLas(text: string, fileName: string): ParsedLas {
     }
     if (section === "O") {
       // QuickLook convention for formation tops:
-      //   FORMATION: name @ depth | MATRIX=limestone   (the matrix part is optional)
-      const top = /^FORMATION\s*:\s*(.+?)\s*@\s*(-?[\d.]+)(?:\s*\|\s*MATRIX\s*=\s*(\w+))?/i.exec(line);
+      //   FORMATION: name @ depth | MATRIX=limestone | VSH=KTH
+      // The matrix and VSH parts are optional. VSH says which gamma ray curve
+      // (GR or KTH) the formation uses for shale volume.
+      const top =
+        /^FORMATION\s*:\s*(.+?)\s*@\s*(-?[\d.]+)(?:\s*\|\s*MATRIX\s*=\s*(\w+))?(?:\s*\|\s*VSH\s*=\s*(\w+))?/i.exec(
+          line,
+        );
       if (top) {
-        formations.push({ name: top[1], top: Number(top[2]), matrix: parseMatrix(top[3]) });
+        const source = top[4]?.toUpperCase();
+        formations.push({
+          name: top[1],
+          top: Number(top[2]),
+          matrix: parseMatrix(top[3]),
+          ...(source === "KTH" ? { vsh: "kth" as const } : source === "GR" ? { vsh: "gr" as const } : {}),
+        });
       }
       continue;
     }
@@ -131,6 +147,7 @@ export function parseLas(text: string, fileName: string): ParsedLas {
     curves: {
       depth,
       gr: column("GR")!,
+      kth: column("KTH"),
       rt: column("RT")!,
       rm: column("RM"),
       rs: column("RS"),

@@ -3,12 +3,20 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PARAMS, sanitizeZones, type Zone } from "./well";
 
 const fallback: Zone[] = [
-  { id: "f", name: "Whole well", top: 1000, matrix: "sandstone", params: DEFAULT_PARAMS },
+  { id: "f", name: "Whole well", top: 1000, matrix: "sandstone", vshFrom: "gr", params: DEFAULT_PARAMS },
 ];
 const good = { id: "a", name: "A Sand", top: 1050, matrix: "limestone", params: { ...DEFAULT_PARAMS, rw: 0.08 } };
 const clean = (raw: unknown) => sanitizeZones(raw, fallback, 1000, 1300);
 
 describe("formations read back from the database", () => {
+  it("keeps the gamma ray curve chosen for Vsh, and uses GR when it is missing or odd", () => {
+    const read = (vshFrom: unknown) =>
+      sanitizeZones([{ ...good, vshFrom }], fallback, 1000, 1100)[0].vshFrom;
+    expect(read("kth")).toBe("kth");
+    expect(read("gr")).toBe("gr");
+    expect(read(undefined)).toBe("gr");
+    expect(read("uranium")).toBe("gr");
+  });
   it("keeps valid formations, sorted, with the first one at the top of the log", () => {
     const first = { ...good, id: "b", name: "Cap", top: 1010, matrix: "sandstone" };
     const zones = clean([good, first]);
@@ -40,6 +48,6 @@ describe("formations read back from the database", () => {
   it("ignores extra fields and a second formation with the same id", () => {
     const zones = clean([{ ...good, extra: "<script>" }, { ...good, name: "Copy" }]);
     expect(zones).toHaveLength(1);
-    expect(Object.keys(zones[0]).sort()).toEqual(["id", "matrix", "name", "params", "top"]);
+    expect(Object.keys(zones[0]).sort()).toEqual(["id", "matrix", "name", "params", "top", "vshFrom"]);
   });
 });

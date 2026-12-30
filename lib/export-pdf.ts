@@ -329,6 +329,7 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
       polyline(doc, points);
     };
     curve("gr", c.gr, (v) => v / 150, COLOR.gr);
+    if (c.kth) curve("gr", c.kth, (v) => v / 150, "#6d28d9");
     curve("vsh", computed.vsh, (v) => v, COLOR.vsh);
     curve("phie", computed.phit, (v) => (0.5 - v) / 0.5, "#be185d");
     curve("phie", computed.phie, (v) => (0.5 - v) / 0.5, COLOR.phie);

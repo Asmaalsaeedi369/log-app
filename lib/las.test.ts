@@ -124,6 +124,21 @@ describe("optional curves and other names", () => {
     expect(p.curves.rm).toEqual([14, 15]);
     expect(p.curves.rs).toEqual([9, 8]);
   });
+  it("reads KTH, also under the name CGR, and has none when the file has none", () => {
+    for (const name of ["KTH", "CGR", "HCGR"]) {
+      const p = parseLas(
+        las({
+          curves: ["GR.GAPI", `${name}.GAPI`, "RT.OHMM", "RHOB.G/C3", "NPHI.V/V"],
+          data: ["1000.0 110 30 20 2.32 0.2", "1000.5 112 -999.25 20 2.32 0.2"],
+        }),
+        "x.las",
+      );
+      expect(p.curves.kth).toEqual([30, null]);
+      expect(p.curves.gr).toEqual([110, 112]);
+      expect(p.found).toContain("KTH");
+    }
+    expect(parseLas(las(), "x.las").curves.kth).toBeNull();
+  });
   it("accepts DEPTH as the depth curve name", () => {
     const text = las().replace(" DEPT.FT   : Depth", " DEPTH.FT   : Depth");
     expect(parseLas(text, "x.las").curves.depth).toEqual([1000, 1000.5, 1001]);
@@ -131,6 +146,18 @@ describe("optional curves and other names", () => {
 });
 
 describe("formation tops", () => {
+  it("reads the gamma ray curve chosen for Vsh", () => {
+    const p = parseLas(
+      las({
+        other: [
+          " FORMATION: A @ 1000.0 | MATRIX=sandstone | VSH=KTH",
+          " FORMATION: B @ 1000.5 | MATRIX=limestone | VSH=GR",
+        ],
+      }),
+      "x.las",
+    );
+    expect(p.formations.map((f) => f.vsh)).toEqual(["kth", "gr"]);
+  });
   it("reads tops and the optional matrix, sorted by depth", () => {
     const p = parseLas(
       las({

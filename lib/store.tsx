@@ -18,7 +18,8 @@ import { MATRIX, type Matrix } from "./lithology";
 import { DEFAULT_SCALES, type Scale, type ScaleKey, type Scales } from "./scales";
 import { createClient } from "./supabase/client";
 import { supabaseConfigured } from "./supabase/config";
-import { type Params, type Well, type Zone } from "./well";
+import { pickShale } from "./picks";
+import { type Params, type VshSource, type Well, type Zone } from "./well";
 import { listWells, removeWell, saveWell, saveZones } from "./wells-db";
 
 export const SAMPLE_FILES = [
@@ -30,6 +31,7 @@ export const SAMPLE_FILES = [
   "falcon-6-carbonate-evaporite.las",
   "falcon-7-sand-over-limestone.las",
   "falcon-8-gas-oil-water.las",
+  "falcon-9-spectral-gamma.las",
 ];
 
 export const BAD_TEST_FILES = [
@@ -60,6 +62,7 @@ type WellsStore = {
   deleteWell: (id: string) => Promise<void>;
   setParams: (wellId: string, zoneId: string, patch: Partial<Params>) => void;
   setMatrix: (wellId: string, zoneId: string, matrix: Matrix) => void;
+  setVshFrom: (wellId: string, zoneId: string, vshFrom: VshSource) => void;
   addFormationTop: (wellId: string, depth: number) => string;
   renameZone: (wellId: string, zoneId: string, name: string) => void;
   removeZone: (wellId: string, zoneId: string) => void;
@@ -257,6 +260,25 @@ export function WellsProvider({ children }: { children: ReactNode }) {
     [change],
   );
 
+  // Changing the gamma ray curve used for Vsh also picks GR shale and PHIT
+  // shale again, because the two curves read different values in shale.
+  const setVshFrom = useCallback<WellsStore["setVshFrom"]>(
+    (wellId, zoneId, vshFrom) =>
+      change(wellId, (w) => {
+        const index = w.zones.findIndex((z) => z.id === zoneId);
+        if (index < 0 || w.zones[index].vshFrom === vshFrom) return w;
+        const next = { ...w, zones: w.zones.map((z, i) => (i === index ? { ...z, vshFrom } : z)) };
+        const picked = pickShale(next, index);
+        return {
+          ...next,
+          zones: next.zones.map((z, i) =>
+            i === index ? { ...z, params: { ...z.params, ...picked } } : z,
+          ),
+        };
+      }),
+    [change],
+  );
+
   const addFormationTop = useCallback<WellsStore["addFormationTop"]>(
     (wellId, depth) => {
       const zoneId = `${wellId}-t${crypto.randomUUID().slice(0, 8)}`;
@@ -270,6 +292,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
           name: `Formation ${w.zones.length + 1}`,
           top: depth,
           matrix: parent.matrix,
+          vshFrom: parent.vshFrom,
           params: { ...parent.params },
         };
         return { ...w, zones: [...w.zones, zone].sort((a, b) => a.top - b.top) };
@@ -330,6 +353,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
       deleteWell,
       setParams,
       setMatrix,
+      setVshFrom,
       addFormationTop,
       renameZone,
       removeZone,
@@ -351,6 +375,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
       deleteWell,
       setParams,
       setMatrix,
+      setVshFrom,
       addFormationTop,
       renameZone,
       removeZone,

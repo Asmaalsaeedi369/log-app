@@ -38,6 +38,7 @@ const COLOR = {
   cali: "#0f172a",
   bs: "#0f172a",
   gr: "#15803d",
+  kth: "#6d28d9",
   rt: "#0f172a",
   rm: "#b45309",
   rs: "#0891b2",
@@ -401,6 +402,7 @@ export function LogPlot({
       washout: fillPath(bs, cali, ys, "a<b"), // caliper bigger than the bit
       mudcake: fillPath(bs, cali, ys, "a>b"), // caliper smaller than the bit
       gr: linePath(at("gr", c.gr), ys),
+      kth: linePath(at("gr", c.kth), ys),
       rt: linePath(at("rt", c.rt), ys),
       rm: linePath(at("rt", c.rm), ys),
       rs: linePath(at("rt", c.rs), ys),
@@ -771,7 +773,10 @@ export function LogPlot({
                   <Swatch color={COLOR.mudcake} label="cake" />
                 </p>
               </TrackHeader>
-              <TrackHeader>{scaleRow("GR", "gr", COLOR.gr)}</TrackHeader>
+              <TrackHeader>
+                {well.curves.kth ? scaleRow("KTH", "gr", COLOR.kth, "dashed") : null}
+                {scaleRow("GR", "gr", COLOR.gr)}
+              </TrackHeader>
             </>
           ) : (
             <div className="flex flex-col justify-end border-l border-slate-500 px-1 py-1 text-center">
@@ -851,7 +856,15 @@ export function LogPlot({
                   {curve(raw.cali, COLOR.cali)}
                 </>,
               )}
-              {track(linearGrid, null, curve(raw.gr, COLOR.gr), grLines)}
+              {track(
+                linearGrid,
+                null,
+                <>
+                  {curve(raw.gr, COLOR.gr)}
+                  {well.curves.kth ? curve(raw.kth, COLOR.kth, true) : null}
+                </>,
+                grLines,
+              )}
             </>
           ) : (
             <FormationNames zones={zones} onPick={onEditZone} />

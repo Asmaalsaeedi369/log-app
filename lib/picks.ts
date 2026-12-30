@@ -3,7 +3,7 @@
 // read in shale). Unit tests are in picks.test.ts.
 
 import { calcSample } from "./quicklook";
-import type { Num, Params, Well } from "./well";
+import { vshCurve, type Num, type Params, type Well } from "./well";
 
 // A pick needs at least this much GR contrast; a log with less has no clear
 // shale (or no clear sand) to pick from.
@@ -42,7 +42,8 @@ export function pickPhitShale(
   params: Params,
   zoneIndex: number,
 ): number | null {
-  const { gr, rt, rhob, nphi } = well.curves;
+  const { rt, rhob, nphi } = well.curves;
+  const gr = vshCurve(well, well.zones[zoneIndex]);
   const matrix = well.zones[zoneIndex].matrix;
   const values: number[] = [];
   for (let i = from; i < to; i++) {
@@ -75,7 +76,9 @@ export function pickShale(well: Well, zoneIndex: number): Partial<Params> {
   const [from, to] = ranges(well)[zoneIndex];
   const patch: Partial<Params> = {};
 
-  const grShale = pickGrShale(well.curves.gr.slice(from, to)) ?? pickGrShale(well.curves.gr);
+  // The formation's own gamma ray curve: GR, or KTH where chosen.
+  const gamma = vshCurve(well, zone);
+  const grShale = pickGrShale(gamma.slice(from, to)) ?? pickGrShale(gamma);
   if (grShale !== null && grShale >= zone.params.grClean + 10) patch.grShale = grShale;
 
   const params = { ...zone.params, ...patch };

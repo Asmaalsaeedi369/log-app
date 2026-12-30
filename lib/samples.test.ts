@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildLas } from "./export-las";
 import { LasError, parseLas } from "./las";
 import { computeWell } from "./quicklook";
+import { withShalePicks } from "./picks";
 import { wellFromLas } from "./well";
 
 const read = (file: string) => readFileSync(`public/samples/${file}`, "utf8");
@@ -67,6 +68,42 @@ describe("the other synthetic wells", () => {
       [6050, 6085, "Gas"],
       [6085, 6130, "Oil"],
     ]);
+  });
+});
+
+describe("FALCON-9: spectral gamma ray (KTH)", () => {
+  const file = "falcon-9-spectral-gamma.las";
+  it("uses KTH for Vsh when the file has it, and finds the uranium sand as pay", () => {
+    const well = load(file);
+    expect(well.curves.kth).not.toBeNull();
+    expect(well.zones.map((z) => z.vshFrom)).toEqual(["kth", "kth", "kth"]);
+    const c = computeWell(well);
+    expect(c.intervals.map((p) => [p.zone, p.top, p.base])).toEqual([["Uranium Sand", 7060, 7110]]);
+  });
+  it("misses that pay with Vsh from total GR", () => {
+    const well = load(file);
+    well.zones = well.zones.map((z) => ({ ...z, vshFrom: "gr" as const }));
+    const picked = withShalePicks(well);
+    expect(computeWell(picked).netPay).toBe(0);
+  });
+  it("picks GR shale from the chosen curve", () => {
+    const well = load(file);
+    const sand = well.zones[1];
+    expect(sand.params.grShale).toBeGreaterThan(80); // KTH reads about 92 in shale
+    expect(sand.params.grShale).toBeLessThan(100);
+  });
+  it("a well with no KTH curve uses GR even if a formation asks for KTH", () => {
+    const well = load("falcon-1-clear-pay.las");
+    const before = computeWell(well).netPay;
+    well.zones = well.zones.map((z) => ({ ...z, vshFrom: "kth" as const }));
+    expect(computeWell(well).netPay).toBe(before);
+  });
+  it("the LAS export keeps KTH and the choice", () => {
+    const well = load(file);
+    well.zones[0] = { ...well.zones[0], vshFrom: "gr" };
+    const back = wellFromLas(parseLas(buildLas(well, computeWell(well)), "e.las"), "b", "e.las");
+    expect(back.curves.kth!.length).toBe(well.curves.kth!.length);
+    expect(back.zones.map((z) => z.vshFrom)).toEqual(["gr", "kth", "kth"]);
   });
 });
 

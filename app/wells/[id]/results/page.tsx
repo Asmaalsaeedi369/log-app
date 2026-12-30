@@ -134,7 +134,7 @@ function AiSummary({ well, saved }: { well: Well; saved: boolean }) {
 
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
-  const { wells, status, scales, saving, setParams, setMatrix } = useWells();
+  const { wells, status, scales, saving, setParams, setMatrix, setVshFrom } = useWells();
   const [editingScale, setEditingScale] = useState<ScaleKey | null>(null);
   const well = wells.find((w) => w.id === id);
   const [zoneId, setZoneId] = useState<string | null>(null);
@@ -428,6 +428,39 @@ export default function ResultsPage() {
             <p role="status" className="mt-1 text-sm font-semibold text-accent">
               {picked}
             </p>
+          ) : null}
+
+          {well.curves.kth ? (
+            <>
+              <p className="mt-4 font-semibold">Vsh from</p>
+              <div role="group" aria-label="Gamma ray curve for Vsh" className="mt-1 grid grid-cols-2 gap-2">
+                {(["gr", "kth"] as const).map((source) => (
+                  <button
+                    key={source}
+                    type="button"
+                    aria-pressed={zone.vshFrom === source}
+                    onClick={() => {
+                      setVshFrom(well.id, zone.id, source);
+                      setDrafts({});
+                      setPicked(null);
+                    }}
+                    className={`min-h-11 rounded-lg border-2 px-1 text-sm font-semibold ${
+                      zone.vshFrom === source
+                        ? "border-accent bg-accent text-white"
+                        : "border-clay bg-white text-slate-900 hover:bg-hi-soft"
+                    }`}
+                  >
+                    {source === "gr" ? "GR (total)" : "KTH (no uranium)"}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-sm text-slate-600">
+                KTH is the gamma ray without uranium, so a radioactive sand is
+                not read as shale. GR clean and GR shale apply to the chosen
+                curve. Changing it picks GR shale and PHIT shale again; check
+                GR clean yourself.
+              </p>
+            </>
           ) : null}
 
           <ul className="mt-2 divide-y divide-slate-300">

@@ -216,6 +216,28 @@ const WELLS = [
       [6170, 6300, shale],
     ],
   },
+  {
+    // Spectral gamma ray: the sand is rich in uranium, so total GR reads it
+    // as shale. KTH (GR without uranium) shows it is clean. Pay is found with
+    // Vsh from KTH and missed with Vsh from GR.
+    file: "falcon-9-spectral-gamma.las",
+    well: "FALCON-9",
+    seed: 109,
+    top: 7000,
+    base: 7250,
+    kth: true,
+    formations: [
+      ["Cap Shale", 7000],
+      ["Uranium Sand", 7060],
+      ["Base Shale", 7160],
+    ],
+    layers: [
+      [7000, 7060, { ...shale, kth: 92 }],
+      [7060, 7110, { ...oilSand(45), gr: 108, kth: 26 }],
+      [7110, 7160, { ...wetSand, gr: 104, kth: 28 }],
+      [7160, 7250, { ...shale, kth: 92 }],
+    ],
+  },
   // Files that should be rejected with a clear message:
   {
     file: "test-missing-nphi.las",
@@ -242,6 +264,7 @@ const WELLS = [
 const CURVES = [
   ["DEPT", "FT", "Depth"],
   ["GR", "GAPI", "Gamma ray"],
+  ["KTH", "GAPI", "Gamma ray without uranium (potassium + thorium)"],
   ["RT", "OHMM", "Deep resistivity"],
   ["RM", "OHMM", "Medium resistivity"],
   ["RS", "OHMM", "Shallow resistivity"],
@@ -259,7 +282,9 @@ function headerLine(mnemonic, unit, data, description) {
 function makeLas(w) {
   const rand = seeded(w.seed);
   const noise = (size) => (rand() * 2 - 1) * size;
-  const curves = CURVES.filter(([name]) => !(w.drop ?? []).includes(name));
+  const curves = CURVES.filter(
+    ([name]) => !(w.drop ?? []).includes(name) && (name !== "KTH" || w.kth),
+  );
 
   const out = [];
   out.push("~Version Information");
@@ -305,6 +330,8 @@ function makeLas(w) {
       CALI: BIT_SIZE + layer.hole * (1 + noise(0.35)) + noise(0.08),
       BS: BIT_SIZE,
     };
+    // Drawn last, so the other wells keep exactly the same values.
+    if (w.kth) values.KTH = layer.kth + noise(5);
     for (const gap of w.gaps ?? []) {
       if (depth >= gap.from && depth < gap.to) {
         for (const name of gap.curves) values[name] = NULL;

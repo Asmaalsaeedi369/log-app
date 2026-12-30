@@ -2,7 +2,7 @@
 // Unit tests are in quicklook.test.ts (run them with: npm test).
 
 import { EVAPORITE, GAS_CROSSOVER_MIN, MATRIX, type Matrix, type Rock } from "./lithology";
-import type { Num, Params, Well } from "./well";
+import { vshCurve, type Num, type Params, type Well } from "./well";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -124,7 +124,7 @@ export type Computed = {
 };
 
 export function computeWell(well: Well): Computed {
-  const { depth, gr, rt, rhob, nphi } = well.curves;
+  const { depth, rt, rhob, nphi } = well.curves;
   const count = depth.length;
   const out: Computed = {
     vsh: new Array(count),
@@ -148,6 +148,8 @@ export function computeWell(well: Well): Computed {
   const sums = well.zones.map(() => ({ n: 0, phi: 0, phit: 0, sw: 0, vsh: 0 }));
 
   let z = 0;
+  // Each formation's gamma ray curve for Vsh: GR, or KTH where chosen.
+  const gamma = well.zones.map((zone) => vshCurve(well, zone));
   // The pay interval being built, if any.
   let run: {
     zone: number;
@@ -178,7 +180,7 @@ export function computeWell(well: Well): Computed {
 
   for (let i = 0; i < count; i++) {
     while (z + 1 < well.zones.length && depth[i] >= well.zones[z + 1].top) z++;
-    const r = calcSample(gr[i], rt[i], rhob[i], nphi[i], well.zones[z].params, well.zones[z].matrix);
+    const r = calcSample(gamma[z][i], rt[i], rhob[i], nphi[i], well.zones[z].params, well.zones[z].matrix);
     out.vsh[i] = r.vsh;
     out.phit[i] = r.phit;
     out.phie[i] = r.phie;

@@ -171,6 +171,14 @@ Pay  = Vsh <= Vsh cutoff, PHIE >= porosity cutoff and Sw <= Sw cutoff
 Net pay = number of pay samples x depth step
 ```
 
+**KTH, the gamma ray without uranium.** A LAS file may have a KTH curve (also
+read under the names CGR, HCGR, GRKT and KTHGR). It is drawn dashed on the GR
+track. Each formation chooses "Vsh from" GR or KTH on Results; a file with KTH
+starts on KTH. GR clean and GR shale then apply to that curve, and changing
+the choice picks GR shale and PHIT shale again. A well with no KTH curve
+always uses GR. FALCON-9 shows the difference: its uranium-rich sand is pay
+with KTH and is missed with total GR.
+
 **Shale values picked from the log.** When a file is loaded, each formation
 gets its own GR shale and PHIT shale:
 
@@ -239,10 +247,11 @@ and parameters used. The LAS export can be uploaded back into QuickLook.
 
 ## Test files
 
-`npm run make-wells` writes synthetic LAS files to `public/samples`: eight good
+`npm run make-wells` writes synthetic LAS files to `public/samples`: nine good
 wells (clear pay, water-bearing, mostly shale, two formations with a hot sand,
 one with NULL gaps and washouts, a dolomite and limestone reservoir under
-anhydrite and salt, a sandstone over a limestone, and a sand with gas over oil over water) and three files that must be rejected.
+anhydrite and salt, a sandstone over a limestone, a sand with gas over oil over water, and a
+spectral gamma ray well with a uranium-rich sand) and three files that must be rejected.
 They can be downloaded from the Upload screen.
 
 ## Run it
