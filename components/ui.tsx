@@ -87,6 +87,23 @@ export function Notice({
   );
 }
 
+// A short line that says whether changes to formations have been saved.
+export function SaveState({ state }: { state: "saved" | "saving" | "error" }) {
+  if (state === "error") {
+    return (
+      <p role="alert" className="text-sm font-semibold text-red-800">
+        Could not save your last change. Check your connection; it will be
+        tried again with your next change.
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="text-sm text-slate-600">
+      {state === "saving" ? "Saving…" : "All changes saved"}
+    </p>
+  );
+}
+
 export function Spinner() {
   return (
     <span
@@ -96,8 +113,8 @@ export function Spinner() {
   );
 }
 
-// Stage 1 helper: lets you preview each state of a screen.
-// It is removed once the real states exist.
+// Lets you preview each state of the AI summary until the real AI is
+// connected in Stage 5.
 export function DemoStates<T extends string>({
   options,
   value,
@@ -110,7 +127,7 @@ export function DemoStates<T extends string>({
   return (
     <section className="mt-8 rounded-lg border-2 border-dashed border-clay p-3">
       <p className="text-sm font-semibold text-slate-700">
-        Stage 1 preview: show a state
+        Preview: show a state
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((option) => (

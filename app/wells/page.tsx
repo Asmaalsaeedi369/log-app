@@ -3,24 +3,32 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { btn, DemoStates, Notice, Shell } from "@/components/ui";
+import { btn, Notice, Shell } from "@/components/ui";
 import { getComputed } from "@/lib/quicklook";
 import { useWells } from "@/lib/store";
 import { fmt } from "@/lib/well";
 
-const DEMO = ["normal", "loading", "empty", "error"] as const;
-type Demo = (typeof DEMO)[number];
-
 export default function WellsPage() {
   const router = useRouter();
-  const { wells, status, addSampleWell } = useWells();
+  const { wells, status, email, skipped, reload, signOut, addSampleWell } = useWells();
+  const [leaving, setLeaving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [sampleFailed, setSampleFailed] = useState(false);
-  const [demo, setDemo] = useState<Demo>("normal");
 
-  const loading = status === "loading" || demo === "loading";
-  const failed = status === "error" || demo === "error";
-  const list = demo === "empty" ? [] : wells;
+  const loading = status === "loading";
+  const failed = status === "error";
+  const list = wells;
+
+  async function logOut() {
+    setLeaving(true);
+    try {
+      await signOut();
+    } finally {
+      // The store has already cleared this user's wells from memory.
+      router.replace("/login");
+      router.refresh();
+    }
+  }
 
   async function trySample() {
     setAdding(true);
@@ -40,11 +48,21 @@ export default function WellsPage() {
       title="My Wells"
       wide
       action={
-        <Link href="/login" className={`${btn.plain} px-3 text-sm`}>
-          Log out
-        </Link>
+        <button
+          type="button"
+          onClick={logOut}
+          disabled={leaving}
+          className={`${btn.plain} px-3 text-sm`}
+        >
+          {leaving ? "Logging out…" : "Log out"}
+        </button>
       }
     >
+      {email ? (
+        <p className="mb-3 truncate text-sm text-slate-700">
+          Signed in as <span className="font-semibold">{email}</span>
+        </p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Link href="/upload" className={btn.primary}>
           Upload wells
@@ -56,8 +74,19 @@ export default function WellsPage() {
 
       {sampleFailed ? (
         <div className="mt-3">
-          <Notice tone="error" title="Could not load the sample well">
+          <Notice tone="error" title="Could not save the sample well">
             Check your connection and try again.
+          </Notice>
+        </div>
+      ) : null}
+
+      {skipped > 0 && !loading && !failed ? (
+        <div className="mt-3">
+          <Notice
+            tone="error"
+            title={skipped === 1 ? "1 well could not be opened" : `${skipped} wells could not be opened`}
+          >
+            Its file could not be read from storage. The other wells are shown.
           </Notice>
         </div>
       ) : null}
@@ -68,7 +97,7 @@ export default function WellsPage() {
             {[0, 1, 2].map((i) => (
               <li
                 key={i}
-                className="h-28 animate-pulse rounded-lg border border-slate-300 bg-slate-200"
+                className="h-28 animate-pulse rounded-lg border border-clay bg-slate-200"
               />
             ))}
           </ul>
@@ -77,7 +106,7 @@ export default function WellsPage() {
             <p>Check your connection and try again.</p>
             <button
               type="button"
-              onClick={() => (demo === "error" ? setDemo("normal") : window.location.reload())}
+              onClick={reload}
               className={`${btn.plain} mt-3`}
             >
               Try again
@@ -121,7 +150,6 @@ export default function WellsPage() {
         )}
       </div>
 
-      <DemoStates options={DEMO} value={demo} onChange={setDemo} />
     </Shell>
   );
 }

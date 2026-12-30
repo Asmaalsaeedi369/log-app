@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { LogPlot } from "@/components/LogPlot";
 import { ColourKey, ScaleEditor } from "@/components/ScaleEditor";
-import { btn, DemoStates, Notice, Shell, Spinner } from "@/components/ui";
+import { btn, DemoStates, Notice, SaveState, Shell, Spinner } from "@/components/ui";
 import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
 import { getComputed, type Computed } from "@/lib/quicklook";
 import type { ScaleKey } from "@/lib/scales";
@@ -99,7 +99,7 @@ function AiSummary({ wellName, results }: { wellName: string; results: Computed 
 
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
-  const { wells, status, scales, setParams, setMatrix } = useWells();
+  const { wells, status, scales, saving, setParams, setMatrix } = useWells();
   const [editingScale, setEditingScale] = useState<ScaleKey | null>(null);
   const well = wells.find((w) => w.id === id);
   const [zoneId, setZoneId] = useState<string | null>(null);
@@ -267,6 +267,7 @@ export default function ResultsPage() {
           <p className="mt-1 text-sm text-slate-600">
             Each formation has its own values. Changes recalculate immediately.
           </p>
+          <SaveState state={saving} />
 
           <div role="group" aria-label="Formation" className="mt-3 flex flex-wrap gap-2">
             {well.zones.map((z) => (

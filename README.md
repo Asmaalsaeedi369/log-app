@@ -12,14 +12,40 @@ This is a capstone project. **All data is synthetic (made up).**
 | --- | --- | --- |
 | 1 | Clickable screens with sample data | Done |
 | 2 | Calculations, unit tests, synthetic LAS wells | Done |
-| 3 | Supabase login and private data | Not started |
+| 3 | Supabase login and private data | Code written; waiting for the Supabase project |
 | 4 | Deploy to Vercel | Not started |
 | 5 | AI summary | Not started |
 | 6 | Security check | Not started |
 
-There is no real login, database or AI yet. Wells are kept in memory and reset
-when the page is refreshed. LAS files are read in the browser. The dashed
-"Stage 1 preview" boxes let you see each state of a screen.
+Login, the wells table and file storage use Supabase. The AI summary is still
+fixed sample text until Stage 5.
+
+## Login and private data (Stage 3)
+
+- **Login:** email and password with Supabase Auth: sign up, log in, log out
+  and password reset by email. The session is kept in cookies.
+- **Protected pages:** `proxy.ts` checks the session on every request. Signed-out
+  visitors to My Wells, Upload, a well or its results are sent to the login page.
+- **Wells table:** one row per well with a `user_id`, the well name, the file
+  path and the formations with their parameters.
+- **Private bucket:** each LAS file is stored in the private `las-files` bucket
+  as `<user id>/<well id>.las`, at most 5 MB.
+- **Row level security:** on both the table and the bucket, a signed-in user
+  can read, add, change and delete only their own rows and files. Signed-out
+  visitors can reach nothing.
+- The SQL for all of this is in `supabase/migrations/`.
+
+### Set up
+
+1. Copy `.env.example` to `.env.local` and fill in the project URL and the
+   publishable key. `.env.local` is ignored by Git.
+2. Apply the SQL in `supabase/migrations/` to the project.
+3. In the Supabase dashboard, under Authentication > URL Configuration, the
+   Site URL must be the address of the app (`http://localhost:3000` on your
+   computer; the Vercel address after Stage 4).
+
+Only the publishable key is used. No secret key is needed by this app, and
+none should ever be put in a `NEXT_PUBLIC_` variable or committed.
 
 ## Calculations and tests
 

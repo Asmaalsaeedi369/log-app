@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { LogPlot } from "@/components/LogPlot";
 import { ColourKey, ScaleEditor } from "@/components/ScaleEditor";
-import { btn, Notice, Shell } from "@/components/ui";
+import { btn, Notice, SaveState, Shell } from "@/components/ui";
 import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
 import { getComputed } from "@/lib/quicklook";
 import type { ScaleKey } from "@/lib/scales";
@@ -42,6 +42,7 @@ export default function WellViewPage() {
     wells,
     status,
     scales,
+    saving,
     deleteWell,
     setParams,
     setMatrix,
@@ -53,6 +54,8 @@ export default function WellViewPage() {
   const well = wells.find((w) => w.id === id);
   const [selected, setSelected] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const [editingZone, setEditingZone] = useState<string | null>(null);
   const [editingScale, setEditingScale] = useState<ScaleKey | null>(null);
 
@@ -69,7 +72,7 @@ export default function WellViewPage() {
     return (
       <Shell title="Well not found" backHref="/wells">
         <Notice tone="error" title="This well does not exist">
-          <p>It may have been deleted. In Stage 1, wells also reset when the page is refreshed.</p>
+          <p>It may have been deleted, or it belongs to another account.</p>
           <Link href="/wells" className={`${btn.plain} mt-3`}>
             Back to My Wells
           </Link>
@@ -96,9 +99,16 @@ export default function WellViewPage() {
   const editing = well.zones.find((z) => z.id === editingZone);
   const editingIsFirst = editing?.id === well.zones[0].id;
 
-  function remove() {
-    deleteWell(well!.id);
-    router.push("/wells");
+  async function remove() {
+    setDeleting(true);
+    setDeleteFailed(false);
+    try {
+      await deleteWell(well!.id);
+      router.push("/wells");
+    } catch {
+      setDeleteFailed(true);
+      setDeleting(false);
+    }
   }
 
   return (
@@ -106,6 +116,8 @@ export default function WellViewPage() {
       <p className="font-mono text-sm text-slate-700">
         {fmt(well.top, 0)}–{fmt(well.base, 0)} ft · {well.fileName}
       </p>
+
+      <SaveState state={saving} />
 
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Link href={`/wells/${well.id}/results`} className={btn.primary}>
@@ -283,12 +295,22 @@ export default function WellViewPage() {
             <p className="mt-1 text-slate-700">
               The well and its file will be removed. This cannot be undone.
             </p>
+            {deleteFailed ? (
+              <p role="alert" className="mt-2 font-semibold text-red-800">
+                Could not delete the well. Check your connection and try again.
+              </p>
+            ) : null}
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setConfirming(false)} className={btn.plain}>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirming(false)}
+                className={btn.plain}
+              >
                 Cancel
               </button>
-              <button type="button" onClick={remove} className={btn.dangerSolid}>
-                Delete
+              <button type="button" disabled={deleting} onClick={remove} className={btn.dangerSolid}>
+                {deleting ? "Deleting…" : "Delete"}
               </button>
             </div>
           </div>

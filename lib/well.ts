@@ -136,3 +136,37 @@ export function wellFromLas(parsed: ParsedLas, id: string, fileName: string): We
     zones,
   };
 }
+
+// Formations read back from the database. They are checked before use, and
+// anything that is not valid is dropped. If nothing valid is left, the
+// formations from the LAS file (fallback) are used.
+export function sanitizeZones(raw: unknown, fallback: Zone[], top: number, base: number): Zone[] {
+  if (!Array.isArray(raw)) return fallback;
+  const zones: Zone[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const z = item as Record<string, unknown>;
+    if (typeof z.id !== "string" || z.id === "" || seen.has(z.id)) continue;
+    if (typeof z.name !== "string") continue;
+    if (typeof z.top !== "number" || !Number.isFinite(z.top) || z.top >= base) continue;
+    if (z.matrix !== "sandstone" && z.matrix !== "limestone" && z.matrix !== "dolomite") continue;
+    if (typeof z.params !== "object" || z.params === null) continue;
+    const given = z.params as Record<string, unknown>;
+    const params = { ...DEFAULT_PARAMS };
+    let ok = true;
+    for (const { key } of PARAM_META) {
+      const value = given[key];
+      if (typeof value !== "number") ok = false;
+      else params[key] = value;
+    }
+    if (!ok || Object.keys(validateParams(params)).length > 0) continue;
+    seen.add(z.id);
+    zones.push({ id: z.id, name: z.name.slice(0, 80), top: z.top, matrix: z.matrix, params });
+  }
+  if (zones.length === 0) return fallback;
+  zones.sort((a, b) => a.top - b.top);
+  // The first formation always starts at the top of the log.
+  zones[0] = { ...zones[0], top: Math.min(zones[0].top, top) };
+  return zones;
+}

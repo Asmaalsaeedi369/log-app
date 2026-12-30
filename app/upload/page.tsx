@@ -10,6 +10,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 type Item = {
   fileName: string;
+  text: string;
   parsed: ParsedLas | null;
   error: { title: string; help: string } | null;
 };
@@ -17,6 +18,7 @@ type Item = {
 async function check(file: File): Promise<Item> {
   const fail = (title: string, help: string): Item => ({
     fileName: file.name,
+    text: "",
     parsed: null,
     error: { title, help },
   });
@@ -27,7 +29,8 @@ async function check(file: File): Promise<Item> {
     return fail("File is over 5 MB", "Choose a smaller LAS file. The limit is 5 MB.");
   }
   try {
-    return { fileName: file.name, parsed: parseLas(await file.text(), file.name), error: null };
+    const text = await file.text();
+    return { fileName: file.name, text, parsed: parseLas(text, file.name), error: null };
   } catch (error) {
     if (error instanceof LasError) {
       if (error.kind === "missing-curve") {
@@ -48,12 +51,14 @@ export default function UploadPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
   const [savedIds, setSavedIds] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = ""; // so the same files can be chosen again
     if (files.length === 0) return;
     setSavedIds(null);
+    setFailed([]);
     setBusy("reading");
     const checked = await Promise.all(files.map(check));
     // Keep earlier files, replacing any with the same name.
@@ -71,16 +76,23 @@ export default function UploadPage() {
   const good = items.filter((item) => item.parsed);
   const bad = items.length - good.length;
 
-  function save() {
+  async function save() {
     setBusy("saving");
-    // Stage 1: wells are kept in memory. Stage 3 uploads them to private storage.
-    setTimeout(() => {
-      setSavedIds(
-        addParsedWells(good.map((item) => ({ parsed: item.parsed!, fileName: item.fileName }))),
+    setFailed([]);
+    try {
+      // Each file goes to your private storage, and a row is added for it.
+      const result = await addParsedWells(
+        good.map((item) => ({ parsed: item.parsed!, fileName: item.fileName, text: item.text })),
       );
-      setItems([]);
+      if (result.ids.length > 0) setSavedIds(result.ids);
+      setFailed(result.failed);
+      // Keep the files that failed so they can be tried again.
+      setItems((current) => current.filter((item) => result.failed.includes(item.fileName)));
+    } catch {
+      setFailed(good.map((item) => item.fileName));
+    } finally {
       setBusy(null);
-    }, 600);
+    }
   }
 
   return (
@@ -122,7 +134,7 @@ export default function UploadPage() {
               <li
                 key={item.fileName}
                 className={`rounded-lg border bg-white p-4 ${
-                  item.error ? "border-l-4 border-red-700" : "border-slate-300"
+                  item.error ? "border-l-4 border-red-700" : "border-clay"
                 }`}
               >
                 <div className="flex items-start gap-2">
@@ -167,6 +179,15 @@ export default function UploadPage() {
               </li>
             ))}
           </ul>
+        ) : null}
+
+        {failed.length > 0 ? (
+          <Notice
+            tone="error"
+            title={failed.length === 1 ? "1 file was not saved" : `${failed.length} files were not saved`}
+          >
+            Check your connection and press Save again.
+          </Notice>
         ) : null}
 
         {savedIds ? (
