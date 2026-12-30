@@ -1,5 +1,5 @@
 // Quick-look calculations. Each formation uses its own parameters.
-// Unit tests for this file are added in Stage 2.
+// Unit tests are in quicklook.test.ts (run them with: npm test).
 
 import { EVAPORITE, GAS_CROSSOVER_MIN, MATRIX, type Matrix, type Rock } from "./lithology";
 import type { Num, Params, Well } from "./well";

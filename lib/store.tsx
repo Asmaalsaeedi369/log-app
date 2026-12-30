@@ -16,7 +16,7 @@ import {
 import { parseLas, type ParsedLas } from "./las";
 import { MATRIX, type Matrix } from "./lithology";
 import { DEFAULT_SCALES, type Scale, type ScaleKey, type Scales } from "./scales";
-import { DEFAULT_PARAMS, type Params, type Well, type Zone } from "./well";
+import { DEFAULT_PARAMS, wellFromLas, type Params, type Well, type Zone } from "./well";
 
 export const SAMPLE_FILES = [
   "falcon-1-clear-pay.las",
@@ -73,31 +73,11 @@ export function WellsProvider({ children }: { children: ReactNode }) {
   const nextSample = useRef(2);
   const started = useRef(false);
 
-  const toWell = useCallback((parsed: ParsedLas, fileName: string): Well => {
-    const id = `w${nextId.current++}`;
-    const tops =
-      parsed.formations.length > 0
-        ? parsed.formations
-        : [{ name: "Whole well", top: parsed.top, matrix: "sandstone" as Matrix }];
-    const zones: Zone[] = tops.map((f, i) => ({
-      id: `${id}-z${i + 1}`,
-      name: f.name,
-      // The first formation always starts at the top of the log.
-      top: i === 0 ? Math.min(f.top, parsed.top) : f.top,
-      matrix: f.matrix,
-      params: { ...DEFAULT_PARAMS, rhoMa: MATRIX[f.matrix].rhoMa },
-    }));
-    return {
-      id,
-      name: parsed.name,
-      fileName,
-      top: parsed.top,
-      base: parsed.base,
-      step: parsed.step,
-      curves: parsed.curves,
-      zones,
-    };
-  }, []);
+  const toWell = useCallback(
+    (parsed: ParsedLas, fileName: string): Well =>
+      wellFromLas(parsed, `w${nextId.current++}`, fileName),
+    [],
+  );
 
   // Start with two sample wells.
   useEffect(() => {

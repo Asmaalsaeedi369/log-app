@@ -11,16 +11,48 @@ This is a capstone project. **All data is synthetic (made up).**
 | Stage | What | State |
 | --- | --- | --- |
 | 1 | Clickable screens with sample data | Done |
-| 2 | Calculations, unit tests, synthetic LAS wells | Not started |
+| 2 | Calculations, unit tests, synthetic LAS wells | Done |
 | 3 | Supabase login and private data | Not started |
 | 4 | Deploy to Vercel | Not started |
 | 5 | AI summary | Not started |
 | 6 | Security check | Not started |
 
-In Stage 1 there is no real login, database or AI. Wells are kept in memory and
-reset when the page is refreshed. LAS files are read in the browser, and the
-quick-look calculations already run (their unit tests come in Stage 2). The
-dashed "Stage 1 preview" boxes let you see each state of a screen.
+There is no real login, database or AI yet. Wells are kept in memory and reset
+when the page is refreshed. LAS files are read in the browser. The dashed
+"Stage 1 preview" boxes let you see each state of a screen.
+
+## Calculations and tests
+
+All calculations are in one file, `lib/quicklook.ts`. Run the tests with:
+
+```
+npm test
+```
+
+- `lib/quicklook.test.ts`: the formulas, limits, cutoffs, missing values, rock
+  types and net pay. It starts with a worked example you can check by hand:
+  GR 45, RT 20, RHOB 2.32, NPHI 0.20 with the default parameters gives
+  Vsh 0.25, PHIE 0.15, Sw 0.333, and is pay.
+- `lib/las.test.ts`: the LAS 2.0 reader, including NULL values, metres to feet,
+  and the files it must reject.
+- `lib/samples.test.ts`: the synthetic wells from file to result (the clear-pay
+  well shows pay; the water and shale wells show none).
+
+Formulas, each with the formation's own parameters:
+
+```
+Vsh  = (GR - GRclean) / (GRshale - GRclean)        limited to 0-1
+PHID = (RHOma - RHOB) / (RHOma - RHOfl)
+PHIE = ((PHID + NPHI) / 2) x (1 - Vsh)             limited to 0-0.40
+Sw   = ((a x Rw) / (PHIE^m x RT))^(1/n)            limited to 0-1; 1 if PHIE < 0.01
+Pay  = Vsh <= Vsh cutoff, PHIE >= porosity cutoff and Sw <= Sw cutoff
+Net pay = number of pay samples x depth step
+```
+
+Defaults: GRclean 20, GRshale 120, RHOma 2.65, RHOfl 1.0, a 1, m 2, n 2,
+Rw 0.05, cutoffs Vsh 0.40, PHIE 0.10, Sw 0.50. A LAS NULL is a missing value:
+nothing is calculated from it and it is never pay. Net pay assumes a regular
+depth step.
 
 ## Conventions
 

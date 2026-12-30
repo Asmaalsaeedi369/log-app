@@ -1,6 +1,7 @@
 // Shared types for wells, formations and parameters. Depth is in feet.
 
-import type { Matrix } from "./lithology";
+import type { ParsedLas } from "./las";
+import { MATRIX, type Matrix } from "./lithology";
 
 export type Num = number | null;
 
@@ -107,4 +108,31 @@ export type Well = {
 
 export function fmt(value: Num | undefined, decimals: number): string {
   return value === null || value === undefined ? "—" : value.toFixed(decimals);
+}
+
+// Turns a parsed LAS file into a well with default parameters. A file with
+// no formation tops becomes one formation covering the whole log.
+export function wellFromLas(parsed: ParsedLas, id: string, fileName: string): Well {
+  const tops =
+    parsed.formations.length > 0
+      ? parsed.formations
+      : [{ name: "Whole well", top: parsed.top, matrix: "sandstone" as Matrix }];
+  const zones: Zone[] = tops.map((f, i) => ({
+    id: `${id}-z${i + 1}`,
+    name: f.name,
+    // The first formation always starts at the top of the log.
+    top: i === 0 ? Math.min(f.top, parsed.top) : f.top,
+    matrix: f.matrix,
+    params: { ...DEFAULT_PARAMS, rhoMa: MATRIX[f.matrix].rhoMa },
+  }));
+  return {
+    id,
+    name: parsed.name,
+    fileName,
+    top: parsed.top,
+    base: parsed.base,
+    step: parsed.step,
+    curves: parsed.curves,
+    zones,
+  };
 }
