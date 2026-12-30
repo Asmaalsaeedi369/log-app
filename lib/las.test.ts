@@ -176,6 +176,33 @@ describe("formation tops", () => {
   });
 });
 
+describe("limits on hostile or broken files", () => {
+  it("ignores a very long header line quickly", () => {
+    const long = ` FORMATION: ${" ".repeat(200_000)}x`;
+    const started = Date.now();
+    const p = parseLas(las({ other: [long, " FORMATION: Real @ 1000.5"] }), "x.las");
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(p.formations.map((f) => f.name)).toEqual(["Real"]);
+  });
+  it("ignores a very long curve line quickly", () => {
+    const started = Date.now();
+    const text = las().replace("~Other Information", ` ${"A".repeat(50)}${" ".repeat(200_000)}x\n~Other Information`);
+    expect(parseLas(text, "x.las").curves.gr.length).toBe(3);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+  it("rejects a file over 5 MB", () => {
+    expect(errorKind(las() + "\n#" + "x".repeat(5 * 1024 * 1024))).toBe("unsupported");
+  });
+  it("rejects a file with too many depth steps", () => {
+    const data = Array.from({ length: 100_001 }, (_, i) => `${1000 + i} 45 20 2.32 0.2`);
+    expect(errorKind(las({ data }))).toBe("unsupported");
+  });
+  it("keeps at most 100 formations", () => {
+    const other = Array.from({ length: 150 }, (_, i) => ` FORMATION: F${i} @ 1000.${String(i).padStart(3, "0")}`);
+    expect(parseLas(las({ other }), "x.las").formations.length).toBeLessThanOrEqual(100);
+  });
+});
+
 describe("files that must be rejected with a clear message", () => {
   it("text that is not LAS", () => {
     expect(errorKind("hello, this is not a well log")).toBe("not-las");

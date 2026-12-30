@@ -40,9 +40,12 @@ export async function POST(request: NextRequest) {
   // 2. A valid request?
   let wellId: unknown;
   try {
+    // The body is read as text and measured, not trusted from a header.
     const length = Number(request.headers.get("content-length") ?? "0");
     if (length > 1000) return fail(413, "too-large", "The request is too large.");
-    wellId = ((await request.json()) as { wellId?: unknown })?.wellId;
+    const body = await request.text();
+    if (body.length > 1000) return fail(413, "too-large", "The request is too large.");
+    wellId = (JSON.parse(body) as { wellId?: unknown } | null)?.wellId;
   } catch {
     return fail(400, "bad-request", "The request could not be read.");
   }
@@ -62,7 +65,7 @@ export async function POST(request: NextRequest) {
   const claim = await supabase.rpc("claim_ai_summary");
   if (claim.error) return fail(503, "limit-check-failed", "Could not check your limit. Try again.");
   if (claim.data !== true) {
-    return fail(429, "limit", "You have reached the limit of 10 summaries an hour or 30 a day. Try again later.");
+    return fail(429, "limit", "The limit has been reached: 10 summaries an hour and 30 a day for each user, and a daily limit for the whole site. Try again later.");
   }
 
   // 5. Results are calculated here, by the tested calculation code.

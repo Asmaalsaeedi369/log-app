@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { nextPage } from "@/lib/next-page";
 import { supabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,9 +12,8 @@ export async function GET(request: NextRequest) {
   const type = params.get("type") as EmailOtpType | null;
   const code = params.get("code");
 
-  // Only ever send the user to a page inside this app.
-  const wanted = params.get("next") ?? "/wells";
-  const next = wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/wells";
+  // Only ever send the user to a known page inside this app.
+  const next = nextPage(params.get("next"));
 
   if (supabaseConfigured) {
     const supabase = await createClient();

@@ -14,8 +14,8 @@ This is a capstone project. **All data is synthetic (made up).**
 | 2 | Calculations, unit tests, synthetic LAS wells | Done |
 | 3 | Supabase login and private data | Done (login in the browser still to be tested by hand) |
 | 4 | Deploy to Vercel | Done: https://quicklook-tau.vercel.app |
-| 5 | AI summary | Code done and deployed checks pass; needs the API key, then a test by hand |
-| 6 | Security check | Not started |
+| 5 | AI summary | Done and live |
+| 6 | Security check | Done: see [SECURITY.md](SECURITY.md) |
 
 Login, the wells table and file storage use Supabase. The AI summary is
 written by Claude through a server route.
@@ -102,7 +102,8 @@ was scanned for secret keys before the push and none were found.
   `ANTHROPIC_API_KEY` and never reaches the browser.
 - **Login required.** The route checks the session's signature. Signed-out
   requests get 401.
-- **Per-user limit.** 10 summaries an hour and 30 a day for each user. The
+- **Limits.** 10 summaries an hour and 30 a day for each user, and 200 a day
+  for the whole site. The
   database checks the limit and records the request in one step
   (`claim_ai_summary()`); users cannot add, change or delete those records.
 - **Only calculated results are sent.** The server loads the user's own well,

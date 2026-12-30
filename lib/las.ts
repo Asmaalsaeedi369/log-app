@@ -42,6 +42,13 @@ export class LasError extends Error {
 
 const FEET_PER_METRE = 3.28084;
 
+// Limits that keep a hostile or broken file from tying up the reader.
+export const MAX_LAS_CHARS = 5 * 1024 * 1024; // same as the upload limit
+const MAX_HEADER_LINE = 400; // characters; longer header lines are ignored
+const MAX_ROWS = 100_000;
+const MAX_CURVES = 200;
+const MAX_FORMATIONS = 100;
+
 export function parseLas(text: string, fileName: string): ParsedLas {
   let section = "";
   const header: Record<string, { unit: string; data: string }> = {};
@@ -49,6 +56,10 @@ export function parseLas(text: string, fileName: string): ParsedLas {
   const curveUnits: string[] = [];
   const formations: ParsedLas["formations"] = [];
   const rows: number[][] = [];
+
+  if (text.length > MAX_LAS_CHARS) {
+    throw new LasError("unsupported", "This file is too large. The limit is 5 MB.");
+  }
 
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
@@ -58,9 +69,15 @@ export function parseLas(text: string, fileName: string): ParsedLas {
       continue;
     }
     if (section === "A") {
+      if (rows.length >= MAX_ROWS) {
+        throw new LasError("unsupported", "This file has too many depth steps. The limit is 100,000.");
+      }
       rows.push(line.split(/[\s,]+/).map(Number));
       continue;
     }
+    // Header lines are matched with patterns that get slow on very long
+    // lines, so a very long header line is ignored.
+    if (line.length > MAX_HEADER_LINE) continue;
     if (section === "O") {
       // QuickLook convention for formation tops:
       //   FORMATION: name @ depth | MATRIX=limestone | VSH=KTH
@@ -70,7 +87,7 @@ export function parseLas(text: string, fileName: string): ParsedLas {
         /^FORMATION\s*:\s*(.+?)\s*@\s*(-?[\d.]+)(?:\s*\|\s*MATRIX\s*=\s*(\w+))?(?:\s*\|\s*VSH\s*=\s*(\w+))?/i.exec(
           line,
         );
-      if (top) {
+      if (top && formations.length < MAX_FORMATIONS) {
         const source = top[4]?.toUpperCase();
         formations.push({
           name: top[1],
@@ -86,6 +103,9 @@ export function parseLas(text: string, fileName: string): ParsedLas {
     if (!parts) continue;
     const mnemonic = parts[1].toUpperCase();
     if (section === "C") {
+      if (curveNames.length >= MAX_CURVES) {
+        throw new LasError("unsupported", "This file has too many curves. The limit is 200.");
+      }
       const name = mnemonic === "DEPTH" ? "DEPT" : mnemonic;
       // An alias is only used if the file does not also have the real name.
       curveNames.push(ALIASES[name] && !curveNames.includes(ALIASES[name]) ? ALIASES[name] : name);
