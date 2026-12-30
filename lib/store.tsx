@@ -16,7 +16,7 @@ import {
 import { parseLas, type ParsedLas } from "./las";
 import { MATRIX, type Matrix } from "./lithology";
 import { DEFAULT_SCALES, type Scale, type ScaleKey, type Scales } from "./scales";
-import { DEFAULT_PARAMS, wellFromLas, type Params, type Well, type Zone } from "./well";
+import { wellFromLas, type Params, type Well, type Zone } from "./well";
 
 export const SAMPLE_FILES = [
   "falcon-1-clear-pay.las",
