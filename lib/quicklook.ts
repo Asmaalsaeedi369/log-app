@@ -10,7 +10,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 // gas is true where density and neutron cross over by enough to flag gas.
 export type SampleResult = {
   vsh: Num;
-  phie: Num;
+  phit: Num; // total porosity
+  phie: Num; // effective porosity
   sw: Num;
   pay: boolean;
   rock: Rock | null;
@@ -34,22 +35,28 @@ export function calcSample(
         : rhob > EVAPORITE.anhydriteRhobMin
           ? "anhydrite"
           : null;
-    if (rock) return { vsh: 0, phie: 0, sw: 1, pay: false, rock, gas: false };
+    if (rock) return { vsh: 0, phit: 0, phie: 0, sw: 1, pay: false, rock, gas: false };
   }
 
   // Vsh = (GR - GRclean) / (GRshale - GRclean), limited to 0-1
   const vsh = gr === null ? null : clamp((gr - p.grClean) / (p.grShale - p.grClean), 0, 1);
 
   // PHID = (RHOma - RHOB) / (RHOma - RHOfl)
-  // PHIE = ((PHID + NPHI) / 2) x (1 - Vsh), limited to 0-0.4
+  // PHIT = (PHID + NPHI) / 2, limited to 0-0.4. Total porosity: it includes
+  //        the water bound to the shale, and does not need GR.
+  // PHIE = PHIT x (1 - Vsh). Effective porosity.
+  let phit: Num = null;
   let phie: Num = null;
   let gas = false;
-  if (vsh !== null && rhob !== null && nphi !== null) {
+  if (rhob !== null && nphi !== null) {
     const phid = (p.rhoMa - rhob) / (p.rhoMa - p.rhoFl);
     // NPHI is in sandstone units; correct it to this formation's matrix.
     const neutron = nphi - MATRIX[matrix].nphiOffset;
-    phie = clamp(((phid + neutron) / 2) * (1 - vsh), 0, 0.4);
-    gas = phid - neutron > GAS_CROSSOVER_MIN;
+    phit = clamp((phid + neutron) / 2, 0, 0.4);
+    if (vsh !== null) {
+      phie = phit * (1 - vsh);
+      gas = phid - neutron > GAS_CROSSOVER_MIN;
+    }
   }
 
   // Sw = ((a x Rw) / (PHIE^m x Rt))^(1/n), limited to 0-1. If PHIE < 0.01, Sw = 1.
@@ -67,7 +74,7 @@ export function calcSample(
     phie >= p.phiCut &&
     sw <= p.swCut;
 
-  return { vsh, phie, sw, pay, rock: vsh === null ? null : matrix, gas };
+  return { vsh, phit, phie, sw, pay, rock: vsh === null ? null : matrix, gas };
 }
 
 export type PayInterval = {
@@ -75,14 +82,30 @@ export type PayInterval = {
   top: number; // ft
   base: number; // ft
   thickness: number; // ft
-  phi: number;
+  phi: number; // average PHIE
+  phit: number; // average PHIT
   sw: number;
   vsh: number;
   fluid: "Gas" | "Oil"; // from the density-neutron gas flag
 };
 
+// Results for one formation. Averages are over its pay samples only, and
+// are null when the formation has no pay.
+export type ZoneResult = {
+  id: string;
+  name: string;
+  top: number; // ft
+  base: number; // ft
+  netPay: number; // ft
+  avgPhi: Num;
+  avgPhit: Num;
+  avgSw: Num;
+  avgVsh: Num;
+};
+
 export type Computed = {
   vsh: Num[];
+  phit: Num[];
   phie: Num[];
   sw: Num[];
   pay: boolean[];
@@ -91,9 +114,11 @@ export type Computed = {
   zoneIndex: number[]; // which formation each sample is in
   netPay: number; // ft
   avgPhi: Num;
+  avgPhit: Num;
   avgSw: Num;
   avgVsh: Num;
   intervals: PayInterval[];
+  zones: ZoneResult[]; // one per formation, in depth order
 };
 
 export function computeWell(well: Well): Computed {
@@ -101,6 +126,7 @@ export function computeWell(well: Well): Computed {
   const count = depth.length;
   const out: Computed = {
     vsh: new Array(count),
+    phit: new Array(count),
     phie: new Array(count),
     sw: new Array(count),
     pay: new Array(count),
@@ -109,16 +135,17 @@ export function computeWell(well: Well): Computed {
     zoneIndex: new Array(count),
     netPay: 0,
     avgPhi: null,
+    avgPhit: null,
     avgSw: null,
     avgVsh: null,
     intervals: [],
+    zones: [],
   };
 
+  // Sums over the pay samples of each formation.
+  const sums = well.zones.map(() => ({ n: 0, phi: 0, phit: 0, sw: 0, vsh: 0 }));
+
   let z = 0;
-  let paySamples = 0;
-  let sumPhi = 0;
-  let sumSw = 0;
-  let sumVsh = 0;
   // The pay interval being built, if any.
   let run: {
     zone: number;
@@ -126,6 +153,7 @@ export function computeWell(well: Well): Computed {
     first: number;
     n: number;
     phi: number;
+    phit: number;
     sw: number;
     vsh: number;
   } | null = null;
@@ -138,6 +166,7 @@ export function computeWell(well: Well): Computed {
       base: depth[run.first] + run.n * well.step,
       thickness: run.n * well.step,
       phi: run.phi / run.n,
+      phit: run.phit / run.n,
       sw: run.sw / run.n,
       vsh: run.vsh / run.n,
       fluid: run.gas ? "Gas" : "Oil",
@@ -149,6 +178,7 @@ export function computeWell(well: Well): Computed {
     while (z + 1 < well.zones.length && depth[i] >= well.zones[z + 1].top) z++;
     const r = calcSample(gr[i], rt[i], rhob[i], nphi[i], well.zones[z].params, well.zones[z].matrix);
     out.vsh[i] = r.vsh;
+    out.phit[i] = r.phit;
     out.phie[i] = r.phie;
     out.sw[i] = r.sw;
     out.pay[i] = r.pay;
@@ -159,15 +189,18 @@ export function computeWell(well: Well): Computed {
     if (r.pay) {
       // A new interval starts at a formation top or a gas-oil contact.
       if (run && (run.zone !== z || run.gas !== r.gas)) closeRun();
-      if (!run) run = { zone: z, gas: r.gas, first: i, n: 0, phi: 0, sw: 0, vsh: 0 };
+      if (!run) run = { zone: z, gas: r.gas, first: i, n: 0, phi: 0, phit: 0, sw: 0, vsh: 0 };
       run.n++;
       run.phi += r.phie!;
+      run.phit += r.phit!;
       run.sw += r.sw!;
       run.vsh += r.vsh!;
-      paySamples++;
-      sumPhi += r.phie!;
-      sumSw += r.sw!;
-      sumVsh += r.vsh!;
+      const s = sums[z];
+      s.n++;
+      s.phi += r.phie!;
+      s.phit += r.phit!;
+      s.sw += r.sw!;
+      s.vsh += r.vsh!;
     } else {
       closeRun();
     }
@@ -175,12 +208,27 @@ export function computeWell(well: Well): Computed {
   closeRun();
 
   // Net pay = total thickness of the pay samples. Averages are over pay samples only.
-  out.netPay = paySamples * well.step;
-  if (paySamples > 0) {
-    out.avgPhi = sumPhi / paySamples;
-    out.avgSw = sumSw / paySamples;
-    out.avgVsh = sumVsh / paySamples;
-  }
+  const avg = (sum: number, n: number): Num => (n > 0 ? sum / n : null);
+  out.zones = well.zones.map((zone, i) => ({
+    id: zone.id,
+    name: zone.name,
+    top: Math.max(zone.top, well.top),
+    base: i + 1 < well.zones.length ? well.zones[i + 1].top : well.base,
+    netPay: sums[i].n * well.step,
+    avgPhi: avg(sums[i].phi, sums[i].n),
+    avgPhit: avg(sums[i].phit, sums[i].n),
+    avgSw: avg(sums[i].sw, sums[i].n),
+    avgVsh: avg(sums[i].vsh, sums[i].n),
+  }));
+  const all = sums.reduce(
+    (t, s) => ({ n: t.n + s.n, phi: t.phi + s.phi, phit: t.phit + s.phit, sw: t.sw + s.sw, vsh: t.vsh + s.vsh }),
+    { n: 0, phi: 0, phit: 0, sw: 0, vsh: 0 },
+  );
+  out.netPay = all.n * well.step;
+  out.avgPhi = avg(all.phi, all.n);
+  out.avgPhit = avg(all.phit, all.n);
+  out.avgSw = avg(all.sw, all.n);
+  out.avgVsh = avg(all.vsh, all.n);
   return out;
 }
 

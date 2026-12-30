@@ -85,7 +85,7 @@ npm test
 - `lib/quicklook.test.ts`: the formulas, limits, cutoffs, missing values, rock
   types and net pay. It starts with a worked example you can check by hand:
   GR 45, RT 20, RHOB 2.32, NPHI 0.20 with the default parameters gives
-  Vsh 0.25, PHIE 0.15, Sw 0.333, and is pay.
+  Vsh 0.25, PHIT 0.20, PHIE 0.15, Sw 0.333, and is pay.
 - `lib/las.test.ts`: the LAS 2.0 reader, including NULL values, metres to feet,
   and the files it must reject.
 - `lib/samples.test.ts`: the synthetic wells from file to result (the clear-pay
@@ -96,7 +96,8 @@ Formulas, each with the formation's own parameters:
 ```
 Vsh  = (GR - GRclean) / (GRshale - GRclean)        limited to 0-1
 PHID = (RHOma - RHOB) / (RHOma - RHOfl)
-PHIE = ((PHID + NPHI) / 2) x (1 - Vsh)             limited to 0-0.40
+PHIT = (PHID + NPHI) / 2                           limited to 0-0.40 (total porosity)
+PHIE = PHIT x (1 - Vsh)                            (effective porosity)
 Sw   = ((a x Rw) / (PHIE^m x RT))^(1/n)            limited to 0-1; 1 if PHIE < 0.01
 Pay  = Vsh <= Vsh cutoff, PHIE >= porosity cutoff and Sw <= Sw cutoff
 Net pay = number of pay samples x depth step
@@ -140,7 +141,11 @@ depth step.
   a quick-look flag, not a fluid identification.
 - Tap a scale in a track header to change its left and right numbers. Scales
   apply to every well and reset when the page is refreshed.
-- The Results screen shows lithology, Vsh, PHIE and Sw as tracks.
+- The Results screen shows formation names, lithology, Vsh, PHIT and PHIE,
+  and Sw as tracks. The grey band between PHIT and PHIE is water bound to
+  the shale.
+- Results (net pay and averages) are given for the whole well and for each
+  formation.
 
 ## Export
 

@@ -18,6 +18,7 @@ describe("worked example you can check by hand", () => {
   const r = calcSample(45, 20, 2.32, 0.2, P);
 
   it("Vsh = 0.25", () => expect(r.vsh).toBeCloseTo(0.25, 10));
+  it("PHIT = 0.20", () => expect(r.phit).toBeCloseTo(0.2, 10));
   it("PHIE = 0.15", () => expect(r.phie).toBeCloseTo(0.15, 10));
   it("Sw = 0.3333", () => expect(r.sw).toBeCloseTo(1 / 3, 10));
   it("is pay", () => expect(r.pay).toBe(true));
@@ -93,9 +94,12 @@ describe("pay cutoffs", () => {
 });
 
 describe("missing values (LAS NULL arrives here as null)", () => {
-  it("no GR: nothing can be calculated and it is not pay", () => {
-    expect(calcSample(null, 20, 2.32, 0.2, P)).toEqual({
+  it("no GR: only total porosity can be calculated and it is not pay", () => {
+    const r = calcSample(null, 20, 2.32, 0.2, P);
+    expect(r.phit).toBeCloseTo(0.2, 10);
+    expect({ ...r, phit: null }).toEqual({
       vsh: null,
+      phit: null,
       phie: null,
       sw: null,
       pay: false,
@@ -210,6 +214,25 @@ describe("net pay for a whole well", () => {
     expect(c.avgPhi).toBeCloseTo(0.15, 10);
     expect(c.avgSw).toBeCloseTo(1 / 3, 10);
   });
+  it("gives results for each formation", () => {
+    expect(c.zones.map((z) => [z.name, z.top, z.base, z.netPay])).toEqual([
+      ["Upper", 1000, 1003, 1.5],
+      ["Lower", 1003, 1003.5, 0.5],
+    ]);
+    for (const z of c.zones) {
+      expect(z.avgPhit).toBeCloseTo(0.2, 10);
+      expect(z.avgPhi).toBeCloseTo(0.15, 10);
+      expect(z.avgSw).toBeCloseTo(1 / 3, 10);
+      expect(z.avgVsh).toBeCloseTo(0.25, 10);
+    }
+    expect(c.zones[0].netPay + c.zones[1].netPay).toBe(c.netPay);
+    expect(c.avgPhit).toBeCloseTo(0.2, 10);
+  });
+  it("a formation with no pay has 0 ft and no averages", () => {
+    const tighter = computeWell(tinyWell({ phiCut: 0.16 }));
+    expect(tighter.zones[0]).toMatchObject({ netPay: 0, avgPhi: null, avgPhit: null, avgSw: null });
+    expect(tighter.zones[1].netPay).toBe(0.5);
+  });
   it("changing a cutoff in one formation changes net pay there only", () => {
     const tighter = computeWell(tinyWell({ phiCut: 0.16 }));
     expect(tighter.netPay).toBe(0.5); // only the Lower sample is left
@@ -222,5 +245,28 @@ describe("net pay for a whole well", () => {
     expect(none.netPay).toBe(0);
     expect(none.intervals).toEqual([]);
     expect(none.avgPhi).toBeNull();
+  });
+});
+
+describe("total porosity (PHIT)", () => {
+  it("does not depend on shale: PHIT stays 0.20 while PHIE falls", () => {
+    for (const gr of [20, 45, 70, 120]) {
+      const r = calcSample(gr, 20, 2.32, 0.2, P);
+      expect(r.phit).toBeCloseTo(0.2, 10);
+      expect(r.phie).toBeCloseTo(0.2 * (1 - r.vsh!), 10);
+      expect(r.phie!).toBeLessThanOrEqual(r.phit!);
+    }
+  });
+  it("is limited to 0-0.40", () => {
+    expect(calcSample(20, 20, 2.8, -0.02, P).phit).toBe(0);
+    expect(calcSample(20, 20, 1.6, 0.6, P).phit).toBe(0.4);
+  });
+  it("is missing without RHOB or NPHI, and 0 in salt", () => {
+    expect(calcSample(45, 20, null, 0.2, P).phit).toBeNull();
+    expect(calcSample(45, 20, 2.32, null, P).phit).toBeNull();
+    expect(calcSample(15, 5000, 2.04, 0.0, P).phit).toBe(0);
+  });
+  it("uses the formation's matrix", () => {
+    expect(calcSample(60, 20, 2.368, 0.24, { ...P, rhoMa: 2.71 }, "limestone").phit).toBeCloseTo(0.2, 10);
   });
 });

@@ -42,7 +42,7 @@ const TRACKS: { key: TrackKey; width: number; name: string; left: string; unit: 
   { key: "gr", width: 80, name: "GR", left: "0", unit: "API", right: "150" },
   { key: "lith", width: 90, name: "Lithology", left: "0", unit: "v/v", right: "1" },
   { key: "vsh", width: 80, name: "Vsh", left: "0", unit: "v/v", right: "1" },
-  { key: "phie", width: 80, name: "PHIE", left: "0.5", unit: "v/v", right: "0" },
+  { key: "phie", width: 80, name: "PHIT / PHIE", left: "0.5", unit: "v/v", right: "0" },
   { key: "sw", width: 80, name: "Sw", left: "1", unit: "v/v", right: "0" },
 ];
 
@@ -168,15 +168,15 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
   if (computed.intervals.length === 0) {
     text("No pay found with these cutoffs.", MARGIN, y, 9);
   } else {
-    const cols = [0, 150, 220, 290, 365, 415, 460, 505];
-    ["Formation", "Top ft", "Base ft", "Thickness ft", "PHIE", "Sw", "Vsh", "Fluid"].forEach((h, i) =>
+    const cols = [0, 140, 200, 260, 330, 375, 420, 460, 505];
+    ["Formation", "Top ft", "Base ft", "Thickness ft", "PHIT", "PHIE", "Sw", "Vsh", "Fluid"].forEach((h, i) =>
       text(h, MARGIN + cols[i], y, 8, { bold: true }),
     );
     doc.line(MARGIN, y + 4, MARGIN + width, y + 4);
     y += 16;
     const maxRows = Math.floor((PAGE_H - MARGIN - 30 - y) / 13) - 1;
     computed.intervals.slice(0, maxRows).forEach((p) => {
-      const row = [p.zone.slice(0, 30), fmt(p.top, 1), fmt(p.base, 1), fmt(p.thickness, 1), fmt(p.phi, 2), fmt(p.sw, 2), fmt(p.vsh, 2), p.fluid];
+      const row = [p.zone.slice(0, 26), fmt(p.top, 1), fmt(p.base, 1), fmt(p.thickness, 1), fmt(p.phit, 2), fmt(p.phi, 2), fmt(p.sw, 2), fmt(p.vsh, 2), p.fluid];
       row.forEach((value, i) => text(value, MARGIN + cols[i], y, 8));
       y += 13;
     });
@@ -329,6 +329,7 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
     };
     curve("gr", c.gr, (v) => v / 150, COLOR.gr);
     curve("vsh", computed.vsh, (v) => v, COLOR.vsh);
+    curve("phie", computed.phit, (v) => (0.5 - v) / 0.5, "#be185d");
     curve("phie", computed.phie, (v) => (0.5 - v) / 0.5, COLOR.phie);
     curve("sw", computed.sw, (v) => 1 - v, COLOR.sw);
 

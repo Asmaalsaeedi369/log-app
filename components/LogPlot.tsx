@@ -26,8 +26,11 @@ type Mode = "full" | "interpretation";
 const LAYOUT: Record<Mode, { columns: string; minWidth: number }> = {
   // Depth, formation, then 9 tracks. On a phone the log scrolls sideways.
   full: { columns: "44px 80px repeat(9, minmax(96px, 1fr))", minWidth: 44 + 80 + 9 * 96 },
-  // Depth, then lithology, Vsh, PHIE and Sw. Fits a phone without scrolling.
-  interpretation: { columns: "44px repeat(4, minmax(72px, 1fr))", minWidth: 44 + 4 * 72 },
+  // Depth, formation names, then lithology, Vsh, porosity and Sw.
+  interpretation: {
+    columns: "40px 56px repeat(4, minmax(60px, 1fr))",
+    minWidth: 40 + 56 + 4 * 60,
+  },
 };
 
 // Printed-log colours.
@@ -43,6 +46,8 @@ const COLOR = {
   dt: "#7e22ce",
   vsh: "#44403c",
   phie: "#0f172a",
+  phit: "#be185d",
+  bound: "#a8a29e", // water bound to the shale: between PHIT and PHIE
   sw: "#1d4ed8",
   sand: "#fde047",
   washout: "#fdba74",
@@ -312,6 +317,36 @@ function FormationTrack({
   );
 }
 
+// The formation names on the Results screen. Tapping a name picks that
+// formation; tops are changed on the Well View screen.
+function FormationNames({
+  zones,
+  onPick,
+}: {
+  zones: { zone: Zone; y: number; height: number }[];
+  onPick: (zoneId: string) => void;
+}) {
+  return (
+    <div className="relative border-l border-slate-500">
+      {zones.map(({ zone, y: top, height }, i) => (
+        <button
+          key={zone.id}
+          type="button"
+          aria-label={`Show parameters for ${zone.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPick(zone.id);
+          }}
+          className={`absolute inset-x-0 overflow-hidden px-1 pt-1 text-left align-top text-[11px] font-bold leading-tight underline focus-visible:outline-2 focus-visible:outline-accent ${i % 2 ? "bg-slate-200" : "bg-slate-50"}`}
+          style={{ top, height, overflowWrap: "anywhere" }}
+        >
+          <span className="block">{zone.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const round = (v: number, step: number) => Math.round(v / step) * step;
 const limit = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const nothing = () => {};
@@ -379,7 +414,7 @@ export function LogPlot({
 
   // Shapes of the calculated curves. They also change with a parameter.
   const calc = useMemo(() => {
-    const { vsh, phie, sw, rock, gas } = computed;
+    const { vsh, phit, phie, sw, rock, gas } = computed;
     const hasSw = (i: number) => sw[i] !== null;
     const isGas = (i: number) => hasSw(i) && gas[i];
     const isOil = (i: number) => hasSw(i) && !gas[i];
@@ -415,6 +450,7 @@ export function LogPlot({
     );
     const phieFrac = (v: number) => toFrac("phie", scales.phie, v);
     const phieX = positions(phie, phieFrac);
+    const phitX = positions(phit, phieFrac);
     // Bulk volume of water: PHIE x Sw.
     const bvw = phie.map((p, i) => (p === null || sw[i] === null ? null : p * sw[i]!));
     const bvwX = positions(bvw, phieFrac);
@@ -437,6 +473,8 @@ export function LogPlot({
       vsh: linePath(vshX, ys),
       vshFill: fillPath(vshZero, vshX, ys),
       phie: linePath(phieX, ys),
+      phit: linePath(phitX, ys),
+      bound: fillPath(phitX, phieX, ys),
       bvw: linePath(bvwX, ys),
       phieOil: fillPath(only(phieX, isOil), only(bvwX, isOil), ys),
       phieGas: fillPath(only(phieX, isGas), only(bvwX, isGas), ys),
@@ -673,8 +711,10 @@ export function LogPlot({
 
   const phieHeader = (
     <TrackHeader>
+      {scaleRow("PHIT", "phie", COLOR.phit, "dashed")}
       {scaleRow("PHIE", "phie", COLOR.phie)}
-      <p className="flex justify-between text-[10px] leading-4">
+      <p className="flex flex-wrap justify-between gap-x-1 text-[10px] leading-4">
+        <Swatch color={COLOR.bound} label="bound" />
         <Swatch color={FLUID.gas.color} label="gas" />
         <Swatch color={FLUID.oil.color} label="oil" />
         <Swatch color={FLUID.water.color} label="wtr" />
@@ -684,12 +724,14 @@ export function LogPlot({
   const phieTrack = track(
     linearGrid,
     <>
+      {fill(calc.bound, COLOR.bound, 0.8)}
       {fill(calc.phieWater, FLUID.water.color, 1)}
       {fill(calc.phieOil, FLUID.oil.color, 1)}
       {fill(calc.phieGas, FLUID.gas.color, 1)}
     </>,
     <>
       {curve(calc.bvw, COLOR.sw, "3 2")}
+      {curve(calc.phit, COLOR.phit, true)}
       {curve(calc.phie, COLOR.phie)}
     </>,
     cutLines("phiCut", "phie", "φ≥", 0.01, 0.4, 0.5),
@@ -731,7 +773,11 @@ export function LogPlot({
               </TrackHeader>
               <TrackHeader>{scaleRow("GR", "gr", COLOR.gr)}</TrackHeader>
             </>
-          ) : null}
+          ) : (
+            <div className="flex flex-col justify-end border-l border-slate-500 px-1 py-1 text-center">
+              <p className="text-[11px] font-bold">FORMATION</p>
+            </div>
+          )}
           {lithologyHeader}
           {vshHeader}
           {full ? (
@@ -807,7 +853,9 @@ export function LogPlot({
               )}
               {track(linearGrid, null, curve(raw.gr, COLOR.gr), grLines)}
             </>
-          ) : null}
+          ) : (
+            <FormationNames zones={zones} onPick={onEditZone} />
+          )}
           {lithologyTrack}
           {vshTrack}
           {full ? (

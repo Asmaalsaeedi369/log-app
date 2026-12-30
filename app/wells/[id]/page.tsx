@@ -198,6 +198,7 @@ export default function WellViewPage() {
               <Reading label="CALI" value={fmt(c.cali?.[i], 1)} unit="in" />
               <Reading label="BS" value={fmt(c.bs?.[i], 1)} unit="in" />
               <Reading label="Vsh" value={fmt(computed.vsh[i], 2)} unit="v/v" />
+              <Reading label="PHIT" value={fmt(computed.phit[i], 2)} unit="v/v" />
               <Reading label="PHIE" value={fmt(computed.phie[i], 2)} unit="v/v" />
               <Reading label="Sw" value={fmt(computed.sw[i], 2)} unit="v/v" />
             </div>

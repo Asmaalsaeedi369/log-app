@@ -54,6 +54,7 @@ export function buildLas(well: Well, computed: Computed): string {
   if (c.bs) columns.push({ name: "BS", unit: "IN", description: "Bit size", values: c.bs });
   columns.push(
     { name: "VSH", unit: "V/V", description: "QuickLook shale volume", values: computed.vsh },
+    { name: "PHIT", unit: "V/V", description: "QuickLook total porosity", values: computed.phit },
     { name: "PHIE", unit: "V/V", description: "QuickLook effective porosity", values: computed.phie },
     { name: "SW", unit: "V/V", description: "QuickLook water saturation", values: computed.sw },
     ...rockColumns.map(([name, rock]) => ({

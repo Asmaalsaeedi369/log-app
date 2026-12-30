@@ -191,20 +191,67 @@ export default function ResultsPage() {
             </Notice>
           ) : null}
 
+          <p className="text-sm font-bold uppercase tracking-wide text-accent">Whole well</p>
           <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Net pay" value={fmt(results.netPay, 1)} unit="ft" />
-            <StatCard label="Average porosity" value={fmt(results.avgPhi, 2)} unit="v/v" />
+            <div className="col-span-2">
+              <StatCard label="Net pay" value={fmt(results.netPay, 1)} unit="ft" />
+            </div>
+            <StatCard label="Average PHIT (total)" value={fmt(results.avgPhit, 2)} unit="v/v" />
+            <StatCard label="Average PHIE (effective)" value={fmt(results.avgPhi, 2)} unit="v/v" />
             <StatCard label="Average Sw" value={fmt(results.avgSw, 2)} unit="v/v" />
             <StatCard label="Average Vsh" value={fmt(results.avgVsh, 2)} unit="v/v" />
           </div>
           <p className="text-sm text-slate-600">Averages are over pay samples only.</p>
 
           <section className="panel p-4">
+            <h2 className="text-lg font-bold">Results by formation</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Each formation is calculated with its own parameters. Tap one to
+              see and change them.
+            </p>
+            <ul className="mt-2 divide-y divide-slate-300">
+              {results.zones.map((z) => (
+                <li key={z.id}>
+                  <button
+                    type="button"
+                    aria-pressed={z.id === zone.id}
+                    onClick={() => setZoneId(z.id)}
+                    className={`block w-full rounded-lg px-2 py-3 text-left hover:bg-hi-soft focus-visible:outline-2 focus-visible:outline-accent ${
+                      z.id === zone.id ? "bg-accent-soft" : ""
+                    }`}
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 break-words font-bold">{z.name}</span>
+                      <span className="shrink-0 font-mono text-lg font-bold text-accent">
+                        {fmt(z.netPay, 1)} ft
+                      </span>
+                    </span>
+                    <span className="block font-mono text-sm text-slate-700">
+                      {fmt(z.top, 1)}–{fmt(z.base, 1)} ft
+                    </span>
+                    {z.netPay > 0 ? (
+                      <span className="mt-1 grid grid-cols-4 gap-1 font-mono text-sm">
+                        <span>PHIT {fmt(z.avgPhit, 2)}</span>
+                        <span>PHIE {fmt(z.avgPhi, 2)}</span>
+                        <span>Sw {fmt(z.avgSw, 2)}</span>
+                        <span>Vsh {fmt(z.avgVsh, 2)}</span>
+                      </span>
+                    ) : (
+                      <span className="mt-1 block text-sm text-slate-700">No pay</span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="panel p-4">
             <h2 className="text-lg font-bold">Interpretation</h2>
             <p className="mb-2 mt-1 text-sm text-slate-600">
-              Lithology with fluids, shale volume, porosity and water
-              saturation against depth. Drag an amber handle to change a
-              cutoff. Tap a scale to change its numbers.
+              Formation names, lithology with fluids, shale volume, total and
+              effective porosity, and water saturation against depth. Drag an
+              amber handle to change a cutoff. Tap a scale to change its
+              numbers, or a formation name to see its parameters.
             </p>
             <ColourKey />
             <div className="mt-2">
@@ -215,6 +262,7 @@ export default function ResultsPage() {
                 mode="interpretation"
                 onParams={(zId, patch) => setParams(well.id, zId, patch)}
                 onEditScale={setEditingScale}
+                onEditZone={setZoneId}
               />
             </div>
           </section>
@@ -233,7 +281,7 @@ export default function ResultsPage() {
                       </p>
                       <p className="text-sm font-semibold text-slate-700">{p.zone}</p>
                       <p className="font-mono text-sm text-slate-700">
-                        PHIE {fmt(p.phi, 2)} · Sw {fmt(p.sw, 2)} · Vsh {fmt(p.vsh, 2)} v/v · {p.fluid}
+                        PHIT {fmt(p.phit, 2)} · PHIE {fmt(p.phi, 2)} · Sw {fmt(p.sw, 2)} · Vsh {fmt(p.vsh, 2)} v/v · {p.fluid}
                       </p>
                     </div>
                     <p className="shrink-0 font-mono text-lg font-bold text-accent">
@@ -248,7 +296,7 @@ export default function ResultsPage() {
           <section className="panel p-4">
             <h2 className="text-lg font-bold">Export</h2>
             <p className="mb-3 mt-1 text-sm text-slate-600">
-              Vsh, PHIE, Sw and lithology for the whole log, with the
+              Vsh, PHIT, PHIE, Sw and lithology for the whole log, with the
               formations and parameters used.
             </p>
             <ExportButtons well={well} />
@@ -266,6 +314,9 @@ export default function ResultsPage() {
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Each formation has its own values. Changes recalculate immediately.
+          </p>
+          <p className="mt-2 font-semibold">
+            Showing: <span className="text-accent">{zone.name}</span>
           </p>
           <SaveState state={saving} />
 
