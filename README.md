@@ -13,7 +13,7 @@ This is a capstone project. **All data is synthetic (made up).**
 | 1 | Clickable screens with sample data | Done |
 | 2 | Calculations, unit tests, synthetic LAS wells | Done |
 | 3 | Supabase login and private data | Done (login in the browser still to be tested by hand) |
-| 4 | Deploy to Vercel | Not started |
+| 4 | Deploy to Vercel | Done: https://quicklook-tau.vercel.app |
 | 5 | AI summary | Not started |
 | 6 | Security check | Not started |
 
@@ -73,6 +73,25 @@ project.
 
 Only the publishable key is used. No secret key is needed by this app, and
 none should ever be put in a `NEXT_PUBLIC_` variable or committed.
+
+## Live site (Stage 4)
+
+**https://quicklook-tau.vercel.app**
+
+- The code is on GitHub (`Asmaalsaeedi369/log-app`, public) and the Vercel
+  project `quicklook` is linked to it. Every push to `main` deploys again.
+- Vercel holds two settings, `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Both are public by design. No secret
+  key is used.
+- In Supabase, under Authentication > URL Configuration, the Site URL should
+  be `https://quicklook-tau.vercel.app` and Redirect URLs should include
+  `https://quicklook-tau.vercel.app/**` and `http://localhost:3000/**`.
+  Password reset emails need this.
+
+Checked on the live site without logging in: the login page loads, My Wells,
+Upload, a well and its results all redirect to login, no `.env` file is
+served, and the browser code contains only the publishable key. Git history
+was scanned for secret keys before the push and none were found.
 
 ## Calculations and tests
 
