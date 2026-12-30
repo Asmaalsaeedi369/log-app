@@ -4,70 +4,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { btn, DemoStates, Notice, Shell, Spinner } from "@/components/ui";
-import { fmt, type Results } from "@/lib/sample-data";
+import { getComputed, type Computed } from "@/lib/quicklook";
 import { useWells } from "@/lib/store";
-
-type ParamKey =
-  | "grClean"
-  | "grShale"
-  | "rhoMa"
-  | "rhoFl"
-  | "a"
-  | "m"
-  | "n"
-  | "rw"
-  | "vshCut"
-  | "phiCut"
-  | "swCut";
-
-const PARAMS: {
-  key: ParamKey;
-  label: string;
-  unit: string;
-  step: number;
-  decimals: number;
-  initial: number;
-}[] = [
-  { key: "vshCut", label: "Vsh cutoff (max)", unit: "v/v", step: 0.05, decimals: 2, initial: 0.4 },
-  { key: "phiCut", label: "Porosity cutoff (min)", unit: "v/v", step: 0.01, decimals: 2, initial: 0.1 },
-  { key: "swCut", label: "Sw cutoff (max)", unit: "v/v", step: 0.05, decimals: 2, initial: 0.5 },
-  { key: "grClean", label: "GR clean", unit: "API", step: 5, decimals: 0, initial: 20 },
-  { key: "grShale", label: "GR shale", unit: "API", step: 5, decimals: 0, initial: 120 },
-  { key: "rhoMa", label: "Matrix density", unit: "g/cc", step: 0.01, decimals: 2, initial: 2.65 },
-  { key: "rhoFl", label: "Fluid density", unit: "g/cc", step: 0.01, decimals: 2, initial: 1.0 },
-  { key: "rw", label: "Rw", unit: "ohm.m", step: 0.01, decimals: 2, initial: 0.05 },
-  { key: "a", label: "a", unit: "no unit", step: 0.1, decimals: 1, initial: 1 },
-  { key: "m", label: "m", unit: "no unit", step: 0.1, decimals: 1, initial: 2 },
-  { key: "n", label: "n", unit: "no unit", step: 0.1, decimals: 1, initial: 2 },
-];
-
-type Values = Record<ParamKey, string>;
-
-const DEFAULTS = Object.fromEntries(
-  PARAMS.map((p) => [p.key, p.initial.toFixed(p.decimals)]),
-) as Values;
-
-function validate(values: Values): Partial<Record<ParamKey, string>> {
-  const errors: Partial<Record<ParamKey, string>> = {};
-  const num = {} as Record<ParamKey, number>;
-  for (const p of PARAMS) {
-    const text = values[p.key].trim();
-    const n = Number(text);
-    num[p.key] = n;
-    if (text === "" || !Number.isFinite(n)) errors[p.key] = "Enter a number.";
-    else if (n <= 0) errors[p.key] = "Must be greater than 0.";
-  }
-  for (const key of ["vshCut", "phiCut", "swCut"] as const) {
-    if (!errors[key] && num[key] > 1) errors[key] = "Must be between 0 and 1.";
-  }
-  if (!errors.grShale && !errors.grClean && num.grShale <= num.grClean) {
-    errors.grShale = "Must be greater than GR clean.";
-  }
-  if (!errors.rhoMa && !errors.rhoFl && num.rhoMa <= num.rhoFl) {
-    errors.rhoMa = "Must be greater than fluid density.";
-  }
-  return errors;
-}
+import {
+  DEFAULT_PARAMS,
+  fmt,
+  PARAM_META,
+  validateParams,
+  type ParamKey,
+} from "@/lib/well";
 
 function StatCard({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
@@ -84,7 +29,7 @@ function StatCard({ label, value, unit }: { label: string; value: string; unit: 
 const AI_STATES = ["ready", "loading", "error", "done"] as const;
 type AiState = (typeof AI_STATES)[number];
 
-function AiSummary({ wellName, results }: { wellName: string; results: Results }) {
+function AiSummary({ wellName, results }: { wellName: string; results: Computed }) {
   const [state, setState] = useState<AiState>("ready");
 
   function explain() {
@@ -93,10 +38,11 @@ function AiSummary({ wellName, results }: { wellName: string; results: Results }
     setTimeout(() => setState("done"), 1200);
   }
 
+  const count = results.intervals.length;
   const sampleText =
     results.netPay > 0
-      ? `${wellName} shows ${fmt(results.netPay, 1)} m of net pay in ${results.intervals.length} ${results.intervals.length === 1 ? "interval" : "intervals"}. Average porosity is ${fmt(results.avgPhi, 2)} v/v and average water saturation is ${fmt(results.avgSw, 2)} v/v, with low shale volume (${fmt(results.avgVsh, 2)} v/v). These are quick-look values and depend on the chosen parameters, especially Rw and the cutoffs.`
-      : `${wellName} shows no net pay with the current cutoffs. Either the clean intervals are water-bearing or the rock is too shaly. Check Rw and the cutoffs before drawing a conclusion.`;
+      ? `${wellName} shows ${fmt(results.netPay, 1)} ft of net pay in ${count} ${count === 1 ? "interval" : "intervals"}. Average porosity is ${fmt(results.avgPhi, 2)} v/v and average water saturation is ${fmt(results.avgSw, 2)} v/v, with an average shale volume of ${fmt(results.avgVsh, 2)} v/v. These are quick-look values and depend on the chosen parameters, especially Rw and the cutoffs.`
+      : `${wellName} shows no net pay with the current cutoffs. Either the clean intervals are water-bearing or the rock is too shaly. Check Rw, GR clean, GR shale and the cutoffs before drawing a conclusion.`;
 
   return (
     <section className="rounded-lg border border-slate-300 bg-white p-4">
@@ -148,36 +94,78 @@ function AiSummary({ wellName, results }: { wellName: string; results: Results }
 
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
-  const { wells } = useWells();
+  const { wells, status, setParams } = useWells();
   const well = wells.find((w) => w.id === id);
-  const [values, setValues] = useState<Values>(DEFAULTS);
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  // Text being typed that is not valid yet, keyed by "zone:param".
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   if (!well) {
     return (
-      <Shell title="Well not found" backHref="/wells">
-        <Notice tone="error" title="This well does not exist">
-          <Link href="/wells" className={`${btn.plain} mt-3`}>
-            Back to My Wells
-          </Link>
-        </Notice>
+      <Shell title={status === "loading" ? "Loading…" : "Well not found"} backHref="/wells">
+        {status === "loading" ? (
+          <p role="status" className="py-8 text-center font-semibold text-slate-700">
+            Loading well…
+          </p>
+        ) : (
+          <Notice tone="error" title="This well does not exist">
+            <Link href="/wells" className={`${btn.plain} mt-3`}>
+              Back to My Wells
+            </Link>
+          </Notice>
+        )}
       </Shell>
     );
   }
 
-  const results = well.results;
-  const errors = validate(values);
-  const invalid = Object.keys(errors).length > 0;
+  const results = getComputed(well);
   const noPay = results.netPay === 0;
+  const zone = well.zones.find((z) => z.id === zoneId) ?? well.zones[0];
 
-  function setValue(key: ParamKey, text: string) {
-    setValues((current) => ({ ...current, [key]: text }));
+  // Check each draft against the formation's other values.
+  const errors: Partial<Record<ParamKey, string>> = {};
+  for (const { key } of PARAM_META) {
+    const text = drafts[`${zone.id}:${key}`];
+    if (text === undefined) continue;
+    const value = text.trim() === "" ? NaN : Number(text);
+    const message = validateParams({ ...zone.params, [key]: value })[key];
+    if (message) errors[key] = message;
+  }
+  const invalid = Object.keys(errors).length > 0;
+
+  function commit(key: ParamKey, value: number): boolean {
+    const candidate = { ...zone.params, [key]: value };
+    const problems = validateParams(candidate);
+    // A change to one value can only be saved if the whole set stays valid.
+    if (Object.keys(problems).length > 0) return false;
+    setParams(well!.id, zone.id, { [key]: value });
+    return true;
+  }
+
+  function typeValue(key: ParamKey, text: string) {
+    setDrafts((d) => ({ ...d, [`${zone.id}:${key}`]: text }));
+    const value = text.trim() === "" ? NaN : Number(text);
+    if (Number.isFinite(value)) commit(key, value);
+  }
+
+  function clearDraft(key: ParamKey) {
+    setDrafts((d) => {
+      const next = { ...d };
+      delete next[`${zone.id}:${key}`];
+      return next;
+    });
   }
 
   function stepValue(key: ParamKey, direction: 1 | -1) {
-    const p = PARAMS.find((x) => x.key === key)!;
-    const current = Number(values[key]);
-    const start = Number.isFinite(current) ? current : p.initial;
-    setValue(key, (start + direction * p.step).toFixed(p.decimals));
+    const meta = PARAM_META.find((p) => p.key === key)!;
+    const next = Number((zone.params[key] + direction * meta.step).toFixed(meta.decimals));
+    if (commit(key, next)) clearDraft(key);
+    else setDrafts((d) => ({ ...d, [`${zone.id}:${key}`]: next.toFixed(meta.decimals) }));
+  }
+
+  function reset() {
+    setParams(well!.id, zone.id, { ...DEFAULT_PARAMS });
+    setDrafts({});
   }
 
   return (
@@ -186,19 +174,19 @@ export default function ResultsPage() {
         <div className="space-y-4">
           {invalid ? (
             <Notice tone="error" title="A parameter is not valid">
-              Fix the highlighted parameter. The results below use the last
-              valid values.
+              Fix the highlighted parameter. The results use the last valid
+              value.
             </Notice>
           ) : null}
           {noPay ? (
             <Notice tone="info" title="No pay found">
-              No depth passes all three cutoffs. You can relax a cutoff in
-              Parameters.
+              No depth passes all three cutoffs. You can change a cutoff in
+              Parameters, or drag it on the log.
             </Notice>
           ) : null}
 
           <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Net pay" value={fmt(results.netPay, 1)} unit="m" />
+            <StatCard label="Net pay" value={fmt(results.netPay, 1)} unit="ft" />
             <StatCard label="Average porosity" value={fmt(results.avgPhi, 2)} unit="v/v" />
             <StatCard label="Average Sw" value={fmt(results.avgSw, 2)} unit="v/v" />
             <StatCard label="Average Vsh" value={fmt(results.avgVsh, 2)} unit="v/v" />
@@ -215,14 +203,15 @@ export default function ResultsPage() {
                   <li key={p.top} className="flex items-baseline justify-between gap-3 py-3">
                     <div>
                       <p className="font-mono font-bold">
-                        {fmt(p.top, 1)}–{fmt(p.base, 1)} m
+                        {fmt(p.top, 1)}–{fmt(p.base, 1)} ft
                       </p>
+                      <p className="text-sm font-semibold text-slate-700">{p.zone}</p>
                       <p className="font-mono text-sm text-slate-700">
                         PHIE {fmt(p.phi, 2)} · Sw {fmt(p.sw, 2)} · Vsh {fmt(p.vsh, 2)} v/v
                       </p>
                     </div>
                     <p className="shrink-0 font-mono text-lg font-bold text-accent">
-                      {fmt(p.thickness, 1)} m
+                      {fmt(p.thickness, 1)} ft
                     </p>
                   </li>
                 ))}
@@ -236,22 +225,36 @@ export default function ResultsPage() {
         <section className="rounded-lg border border-slate-300 bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold">Parameters</h2>
-            <button
-              type="button"
-              onClick={() => setValues(DEFAULTS)}
-              className={`${btn.plain} px-3 text-sm`}
-            >
-              Reset
+            <button type="button" onClick={reset} className={`${btn.plain} px-3 text-sm`}>
+              Reset formation
             </button>
           </div>
           <p className="mt-1 text-sm text-slate-600">
-            Stage 1: the steppers work and are checked, but the numbers are
-            fixed samples. Live recalculation arrives in Stage 2.
+            Each formation has its own values. Changes recalculate immediately.
           </p>
 
+          <div role="group" aria-label="Formation" className="mt-3 flex flex-wrap gap-2">
+            {well.zones.map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                aria-pressed={z.id === zone.id}
+                onClick={() => setZoneId(z.id)}
+                className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${
+                  z.id === zone.id
+                    ? "border-accent bg-accent text-white"
+                    : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                }`}
+              >
+                {z.name}
+              </button>
+            ))}
+          </div>
+
           <ul className="mt-2 divide-y divide-slate-300">
-            {PARAMS.map((p) => {
+            {PARAM_META.map((p) => {
               const error = errors[p.key];
+              const draft = drafts[`${zone.id}:${p.key}`];
               return (
                 <li key={p.key} className="py-3">
                   <div className="flex items-center gap-3">
@@ -271,8 +274,11 @@ export default function ResultsPage() {
                       <input
                         id={`param-${p.key}`}
                         inputMode="decimal"
-                        value={values[p.key]}
-                        onChange={(e) => setValue(p.key, e.target.value)}
+                        value={draft ?? zone.params[p.key].toFixed(p.decimals)}
+                        onChange={(e) => typeValue(p.key, e.target.value)}
+                        onBlur={() => {
+                          if (!error) clearDraft(p.key);
+                        }}
                         aria-invalid={Boolean(error)}
                         className={`h-11 w-20 rounded-lg border-2 bg-white text-center font-mono text-base font-bold focus:outline-none ${
                           error

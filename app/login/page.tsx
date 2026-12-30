@@ -2,22 +2,49 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Hero } from "@/components/Hero";
 import { btn, DemoStates, Notice, Spinner } from "@/components/ui";
 
 const DEMO = ["normal", "loading", "wrong password", "email already used"] as const;
 type Demo = (typeof DEMO)[number];
+type Mode = "login" | "signup" | "reset";
+
+function KeyIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className="size-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12 L20 3 M16 7 l3 3 M14 9 l2 2" />
+    </svg>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
   const [demo, setDemo] = useState<Demo>("normal");
 
   const loading = busy || demo === "loading";
-  const isLogin = mode === "login";
+
+  function go(next: Mode) {
+    setMode(next);
+    setDemo("normal");
+    setFieldError(null);
+    setResetSent(false);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -25,13 +52,21 @@ export default function LoginPage() {
       setFieldError("Enter a valid email address.");
       return;
     }
-    if (password.length < 6) {
+    if (mode !== "reset" && password.length < 6) {
       setFieldError("Password must be at least 6 characters.");
       return;
     }
     setFieldError(null);
     setDemo("normal");
     setBusy(true);
+    if (mode === "reset") {
+      // Stage 1: no email is sent yet.
+      setTimeout(() => {
+        setBusy(false);
+        setResetSent(true);
+      }, 700);
+      return;
+    }
     // Stage 1: no real login. Any email and password goes through.
     setTimeout(() => router.push("/wells"), 700);
   }
@@ -39,32 +74,35 @@ export default function LoginPage() {
   function showDemo(next: Demo) {
     setDemo(next);
     setFieldError(null);
+    setResetSent(false);
     if (next === "wrong password") setMode("login");
     if (next === "email already used") setMode("signup");
   }
 
-  function switchMode() {
-    setMode(isLogin ? "signup" : "login");
-    setDemo("normal");
-    setFieldError(null);
-  }
-
   const inputClass =
     "mt-1 block min-h-12 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-base focus:border-accent focus:outline-none";
+  const linkClass =
+    "inline-flex min-h-11 items-center gap-2 text-base font-semibold text-accent underline disabled:opacity-50";
+
+  const heading =
+    mode === "login" ? "Log in" : mode === "signup" ? "Create your account" : "Reset your password";
+  const action =
+    mode === "login" ? "Log in" : mode === "signup" ? "Sign up" : "Send reset link";
+  const working =
+    mode === "login" ? "Logging in…" : mode === "signup" ? "Creating account…" : "Sending…";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-8">
-      <p className="text-3xl font-bold text-accent">QuickLook</p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6">
+      <Hero />
+      <p className="mt-4 text-3xl font-bold text-accent">QuickLook</p>
       <p className="mt-1 text-slate-700">A fast first look at a well.</p>
 
-      <h1 className="mt-8 text-xl font-bold">
-        {isLogin ? "Log in" : "Create your account"}
-      </h1>
+      <h1 className="mt-6 text-xl font-bold">{heading}</h1>
 
       <form onSubmit={submit} noValidate className="mt-4 space-y-4">
         {demo === "wrong password" ? (
           <Notice tone="error" title="Wrong email or password">
-            Check both and try again.
+            Check both and try again, or reset your password.
           </Notice>
         ) : null}
         {demo === "email already used" ? (
@@ -73,6 +111,19 @@ export default function LoginPage() {
           </Notice>
         ) : null}
         {fieldError ? <Notice tone="error" title={fieldError} /> : null}
+        {resetSent ? (
+          <Notice tone="success" title="Check your email">
+            If this email has an account, a reset link is on its way. (Stage 1:
+            no email is really sent yet.)
+          </Notice>
+        ) : null}
+
+        {mode === "reset" ? (
+          <p className="text-slate-700">
+            Enter your email and we will send you a link to choose a new
+            password.
+          </p>
+        ) : null}
 
         <label className="block text-sm font-semibold">
           Email
@@ -85,37 +136,45 @@ export default function LoginPage() {
             className={inputClass}
           />
         </label>
-        <label className="block text-sm font-semibold">
-          Password
-          <input
-            type="password"
-            autoComplete={isLogin ? "current-password" : "new-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={loading}
-            className={inputClass}
-          />
-        </label>
+
+        {mode !== "reset" ? (
+          <label className="block text-sm font-semibold">
+            Password
+            <input
+              type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+              className={inputClass}
+            />
+          </label>
+        ) : null}
+
+        {mode === "login" ? (
+          <button type="button" onClick={() => go("reset")} disabled={loading} className={linkClass}>
+            <KeyIcon />
+            Forgot password?
+          </button>
+        ) : null}
 
         <button type="submit" disabled={loading} className={`${btn.primary} w-full`}>
           {loading ? <Spinner /> : null}
-          {loading
-            ? isLogin
-              ? "Logging in…"
-              : "Creating account…"
-            : isLogin
-              ? "Log in"
-              : "Sign up"}
+          {loading ? working : action}
         </button>
       </form>
 
       <button
         type="button"
-        onClick={switchMode}
+        onClick={() => go(mode === "login" ? "signup" : "login")}
         disabled={loading}
-        className="mt-2 min-h-11 text-base font-semibold text-accent underline disabled:opacity-50"
+        className={`${linkClass} mt-2 justify-center`}
       >
-        {isLogin ? "New here? Create an account" : "Already have an account? Log in"}
+        {mode === "login"
+          ? "New here? Create an account"
+          : mode === "signup"
+            ? "Already have an account? Log in"
+            : "Back to log in"}
       </button>
 
       <p className="mt-4 text-sm text-slate-600">

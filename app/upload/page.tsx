@@ -2,167 +2,247 @@
 
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
-import { btn, DemoStates, Notice, Shell, Spinner } from "@/components/ui";
-import { useWells } from "@/lib/store";
+import { btn, Notice, Shell, Spinner } from "@/components/ui";
+import { LasError, parseLas, type ParsedLas } from "@/lib/las";
+import { BAD_TEST_FILES, SAMPLE_FILES, useWells } from "@/lib/store";
 
-const REQUIRED = ["DEPT", "GR", "RT", "RHOB", "NPHI"];
 const MAX_BYTES = 5 * 1024 * 1024;
 
-const STATES = [
-  "nothing chosen",
-  "ready",
-  "uploading",
-  "not a LAS file",
-  "file over 5 MB",
-  "missing curve",
-  "success",
-] as const;
-type Status = (typeof STATES)[number];
+type Item = {
+  fileName: string;
+  parsed: ParsedLas | null;
+  error: { title: string; help: string } | null;
+};
+
+async function check(file: File): Promise<Item> {
+  const fail = (title: string, help: string): Item => ({
+    fileName: file.name,
+    parsed: null,
+    error: { title, help },
+  });
+  if (!/\.las$/i.test(file.name)) {
+    return fail("Not a LAS file", "Choose a file that ends in .las.");
+  }
+  if (file.size > MAX_BYTES) {
+    return fail("File is over 5 MB", "Choose a smaller LAS file. The limit is 5 MB.");
+  }
+  try {
+    return { fileName: file.name, parsed: parseLas(await file.text(), file.name), error: null };
+  } catch (error) {
+    if (error instanceof LasError) {
+      if (error.kind === "missing-curve") {
+        return fail(error.message, "QuickLook needs DEPT, GR, RT, RHOB and NPHI.");
+      }
+      if (error.kind === "not-las") {
+        return fail("Not a LAS file", "The file content is not in LAS format.");
+      }
+      return fail(error.message, "Use an unwrapped LAS 2.0 file.");
+    }
+    return fail("Could not read this file", "Try exporting the LAS file again.");
+  }
+}
 
 export default function UploadPage() {
-  const { addUploadedWell } = useWells();
+  const { addParsedWells } = useWells();
   const input = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<Status>("nothing chosen");
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [busy, setBusy] = useState<"reading" | "saving" | null>(null);
+  const [savedIds, setSavedIds] = useState<string[] | null>(null);
 
-  function choose(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setFileName(file.name);
-    setSavedId(null);
-    if (!/\.las$/i.test(file.name)) setStatus("not a LAS file");
-    else if (file.size > MAX_BYTES) setStatus("file over 5 MB");
-    else setStatus("ready");
+  async function choose(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = ""; // so the same files can be chosen again
+    if (files.length === 0) return;
+    setSavedIds(null);
+    setBusy("reading");
+    const checked = await Promise.all(files.map(check));
+    // Keep earlier files, replacing any with the same name.
+    setItems((current) => [
+      ...current.filter((old) => !checked.some((c) => c.fileName === old.fileName)),
+      ...checked,
+    ]);
+    setBusy(null);
   }
+
+  function remove(fileName: string) {
+    setItems((current) => current.filter((item) => item.fileName !== fileName));
+  }
+
+  const good = items.filter((item) => item.parsed);
+  const bad = items.length - good.length;
 
   function save() {
-    if (!fileName) return;
-    setStatus("uploading");
+    setBusy("saving");
+    // Stage 1: wells are kept in memory. Stage 3 uploads them to private storage.
     setTimeout(() => {
-      setSavedId(addUploadedWell(fileName));
-      setStatus("success");
-    }, 900);
+      setSavedIds(
+        addParsedWells(good.map((item) => ({ parsed: item.parsed!, fileName: item.fileName }))),
+      );
+      setItems([]);
+      setBusy(null);
+    }, 600);
   }
-
-  function showDemo(next: Status) {
-    setStatus(next);
-    setSavedId(null);
-    if (next === "nothing chosen") setFileName(null);
-    else if (next === "not a LAS file") setFileName("notes.pdf");
-    else if (!fileName || !/\.las$/i.test(fileName)) setFileName("my-well.las");
-  }
-
-  const missing = status === "missing curve" ? ["NPHI"] : [];
-  const showCurves =
-    status === "ready" ||
-    status === "uploading" ||
-    status === "missing curve" ||
-    status === "success";
-  const uploading = status === "uploading";
 
   return (
-    <Shell title="Upload well" backHref="/wells">
+    <Shell title="Upload wells" backHref="/wells">
       <div className="space-y-4">
         <div className="rounded-lg border border-slate-300 bg-white p-4">
-          <p className="font-semibold">LAS file</p>
+          <p className="font-semibold">LAS files</p>
           <p className="mt-1 text-sm text-slate-700">
-            LAS 2.0, unwrapped, depth in metres, up to 5 MB.
+            You can choose several files at once. LAS 2.0, unwrapped, depth in
+            feet, up to 5 MB each.
           </p>
           <input
             ref={input}
+            id="las-files"
             type="file"
             accept=".las"
+            multiple
             onChange={choose}
             className="sr-only"
-            id="las-file"
           />
           <button
             type="button"
-            disabled={uploading}
+            disabled={busy !== null}
             onClick={() => input.current?.click()}
             className={`${btn.secondary} mt-3 w-full`}
           >
-            {fileName ? "Choose a different file" : "Choose LAS file"}
+            {busy === "reading" ? <Spinner /> : null}
+            {busy === "reading"
+              ? "Reading files…"
+              : items.length > 0
+                ? "Add more files"
+                : "Choose LAS files"}
           </button>
-          {fileName ? (
-            <p className="mt-3 break-all font-mono text-sm">
-              <span className="font-sans font-semibold">File: </span>
-              {fileName}
-            </p>
-          ) : null}
         </div>
 
-        {status === "not a LAS file" ? (
-          <Notice tone="error" title="This is not a LAS file">
-            Choose a file that ends in .las.
-          </Notice>
-        ) : null}
-        {status === "file over 5 MB" ? (
-          <Notice tone="error" title="This file is over 5 MB">
-            Choose a smaller LAS file. The limit is 5 MB.
-          </Notice>
-        ) : null}
-
-        {showCurves ? (
-          <div className="rounded-lg border border-slate-300 bg-white p-4">
-            <p className="font-semibold">Detected curves</p>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {REQUIRED.map((curve) =>
-                missing.includes(curve) ? (
-                  <li
-                    key={curve}
-                    className="rounded-full border-2 border-dashed border-red-700 px-3 py-1 font-mono text-sm font-semibold text-red-800"
+        {items.length > 0 ? (
+          <ul className="space-y-3">
+            {items.map((item) => (
+              <li
+                key={item.fileName}
+                className={`rounded-lg border bg-white p-4 ${
+                  item.error ? "border-l-4 border-red-700" : "border-slate-300"
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <p className="min-w-0 flex-1 break-all font-mono text-sm font-bold">
+                    {item.fileName}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.fileName}`}
+                    disabled={busy !== null}
+                    onClick={() => remove(item.fileName)}
+                    className="-mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-xl text-slate-700 hover:bg-slate-100"
                   >
-                    {curve} missing
-                  </li>
+                    ×
+                  </button>
+                </div>
+                {item.parsed ? (
+                  <>
+                    <p className="font-mono text-sm text-slate-700">
+                      {item.parsed.name} · {item.parsed.top.toFixed(0)}–
+                      {item.parsed.base.toFixed(0)} ft ·{" "}
+                      {item.parsed.formations.length || 1} formation
+                      {item.parsed.formations.length > 1 ? "s" : ""}
+                    </p>
+                    <ul aria-label="Detected curves" className="mt-2 flex flex-wrap gap-2">
+                      {item.parsed.found.map((curve) => (
+                        <li
+                          key={curve}
+                          className="rounded-full bg-slate-900 px-3 py-1 font-mono text-sm font-semibold text-white"
+                        >
+                          {curve}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 ) : (
-                  <li
-                    key={curve}
-                    className="rounded-full bg-slate-900 px-3 py-1 font-mono text-sm font-semibold text-white"
-                  >
-                    {curve}
-                  </li>
-                ),
-              )}
-            </ul>
-            <p className="mt-3 text-sm text-slate-600">
-              Stage 1: the file is not read yet, so these chips are sample
-              values.
-            </p>
-          </div>
+                  <div role="alert" className="text-red-900">
+                    <p className="font-semibold">{item.error!.title}</p>
+                    <p className="text-sm">{item.error!.help}</p>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         ) : null}
 
-        {status === "missing curve" ? (
-          <Notice tone="error" title={`Missing curve: ${missing.join(", ")}`}>
-            QuickLook needs DEPT, GR, RT, RHOB and NPHI. Add the missing curve
-            and upload again.
-          </Notice>
-        ) : null}
-
-        {status === "success" ? (
-          <Notice tone="success" title="Well saved">
+        {savedIds ? (
+          <Notice
+            tone="success"
+            title={savedIds.length === 1 ? "Well saved" : `${savedIds.length} wells saved`}
+          >
             <Link
-              href={savedId ? `/wells/${savedId}` : "/wells"}
+              href={savedIds.length === 1 ? `/wells/${savedIds[0]}` : "/wells"}
               className={`${btn.primary} mt-2`}
             >
-              {savedId ? "View well" : "Back to My Wells"}
+              {savedIds.length === 1 ? "View well" : "View my wells"}
             </Link>
           </Notice>
-        ) : (
-          <button
-            type="button"
-            onClick={save}
-            disabled={status !== "ready"}
-            className={`${btn.primary} w-full`}
-          >
-            {uploading ? <Spinner /> : null}
-            {uploading ? "Uploading…" : "Save well"}
-          </button>
-        )}
-      </div>
+        ) : null}
 
-      <DemoStates options={STATES} value={status} onChange={showDemo} />
+        {items.length > 0 ? (
+          <>
+            {bad > 0 ? (
+              <p className="text-sm font-semibold text-red-800">
+                {bad} file{bad > 1 ? "s" : ""} cannot be saved and will be skipped.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={save}
+              disabled={good.length === 0 || busy !== null}
+              className={`${btn.primary} w-full`}
+            >
+              {busy === "saving" ? <Spinner /> : null}
+              {busy === "saving"
+                ? "Uploading…"
+                : good.length === 1
+                  ? "Save well"
+                  : `Save ${good.length} wells`}
+            </button>
+          </>
+        ) : null}
+
+        <details className="rounded-lg border border-slate-300 bg-white p-4">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+            Test files (synthetic)
+          </summary>
+          <p className="mt-1 text-sm text-slate-700">
+            Download these, then choose them above. All data is made up.
+          </p>
+          <p className="mt-3 text-sm font-semibold">Good wells</p>
+          <ul>
+            {SAMPLE_FILES.map((name) => (
+              <li key={name}>
+                <a
+                  href={`/samples/${name}`}
+                  download
+                  className="flex min-h-11 items-center font-mono text-sm text-accent underline"
+                >
+                  {name}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm font-semibold">Files that should be rejected</p>
+          <ul>
+            {BAD_TEST_FILES.map((name) => (
+              <li key={name}>
+                <a
+                  href={`/samples/${name}`}
+                  download
+                  className="flex min-h-11 items-center font-mono text-sm text-accent underline"
+                >
+                  {name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
     </Shell>
   );
 }
