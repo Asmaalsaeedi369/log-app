@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { parseLas, type ParsedLas } from "./las";
+import { MATRIX, type Matrix } from "./lithology";
 import { DEFAULT_PARAMS, type Params, type Well, type Zone } from "./well";
 
 export const SAMPLE_FILES = [
@@ -22,6 +23,8 @@ export const SAMPLE_FILES = [
   "falcon-3-shale.las",
   "falcon-4-two-formations.las",
   "falcon-5-nulls-washout.las",
+  "falcon-6-carbonate-evaporite.las",
+  "falcon-7-sand-over-limestone.las",
 ];
 
 export const BAD_TEST_FILES = [
@@ -37,6 +40,7 @@ type WellsStore = {
   addSampleWell: () => Promise<string>;
   deleteWell: (id: string) => void;
   setParams: (wellId: string, zoneId: string, patch: Partial<Params>) => void;
+  setMatrix: (wellId: string, zoneId: string, matrix: Matrix) => void;
   addFormationTop: (wellId: string, depth: number) => string;
   renameZone: (wellId: string, zoneId: string, name: string) => void;
   removeZone: (wellId: string, zoneId: string) => void;
@@ -63,13 +67,14 @@ export function WellsProvider({ children }: { children: ReactNode }) {
     const tops =
       parsed.formations.length > 0
         ? parsed.formations
-        : [{ name: "Whole well", top: parsed.top }];
+        : [{ name: "Whole well", top: parsed.top, matrix: "sandstone" as Matrix }];
     const zones: Zone[] = tops.map((f, i) => ({
       id: `${id}-z${i + 1}`,
       name: f.name,
       // The first formation always starts at the top of the log.
       top: i === 0 ? Math.min(f.top, parsed.top) : f.top,
-      params: { ...DEFAULT_PARAMS },
+      matrix: f.matrix,
+      params: { ...DEFAULT_PARAMS, rhoMa: MATRIX[f.matrix].rhoMa },
     }));
     return {
       id,
@@ -131,6 +136,24 @@ export function WellsProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  // Choosing a matrix also sets its usual matrix density.
+  const setMatrix = useCallback<WellsStore["setMatrix"]>((wellId, zoneId, matrix) => {
+    setWells((list) =>
+      list.map((w) =>
+        w.id !== wellId
+          ? w
+          : {
+              ...w,
+              zones: w.zones.map((z) =>
+                z.id === zoneId
+                  ? { ...z, matrix, params: { ...z.params, rhoMa: MATRIX[matrix].rhoMa } }
+                  : z,
+              ),
+            },
+      ),
+    );
+  }, []);
+
   const addFormationTop = useCallback<WellsStore["addFormationTop"]>((wellId, depth) => {
     const zoneId = `${wellId}-t${nextId.current++}`;
     setWells((list) =>
@@ -144,6 +167,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
           id: zoneId,
           name: `Formation ${w.zones.length + 1}`,
           top: depth,
+          matrix: parent.matrix,
           params: { ...parent.params },
         };
         return { ...w, zones: [...w.zones, zone].sort((a, b) => a.top - b.top) };
@@ -197,6 +221,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
       addSampleWell,
       deleteWell,
       setParams,
+      setMatrix,
       addFormationTop,
       renameZone,
       removeZone,
@@ -209,6 +234,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
       addSampleWell,
       deleteWell,
       setParams,
+      setMatrix,
       addFormationTop,
       renameZone,
       removeZone,

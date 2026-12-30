@@ -1,13 +1,34 @@
 // Quick-look calculations. Each formation uses its own parameters.
 // Unit tests for this file are added in Stage 2.
 
+import { EVAPORITE, MATRIX, type Matrix, type Rock } from "./lithology";
 import type { Num, Params, Well } from "./well";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export type SampleResult = { vsh: Num; phie: Num; sw: Num; pay: boolean };
+// rock is the non-shale rock at this depth; null where there is no data.
+export type SampleResult = { vsh: Num; phie: Num; sw: Num; pay: boolean; rock: Rock | null };
 
-export function calcSample(gr: Num, rt: Num, rhob: Num, nphi: Num, p: Params): SampleResult {
+export function calcSample(
+  gr: Num,
+  rt: Num,
+  rhob: Num,
+  nphi: Num,
+  p: Params,
+  matrix: Matrix = "sandstone",
+): SampleResult {
+  // Salt and anhydrite: almost no neutron porosity, and very light or very
+  // dense. They have no porosity and are never pay.
+  if (rhob !== null && nphi !== null && nphi < EVAPORITE.nphiMax) {
+    const rock: Rock | null =
+      rhob < EVAPORITE.saltRhobMax
+        ? "salt"
+        : rhob > EVAPORITE.anhydriteRhobMin
+          ? "anhydrite"
+          : null;
+    if (rock) return { vsh: 0, phie: 0, sw: 1, pay: false, rock };
+  }
+
   // Vsh = (GR - GRclean) / (GRshale - GRclean), limited to 0-1
   const vsh = gr === null ? null : clamp((gr - p.grClean) / (p.grShale - p.grClean), 0, 1);
 
@@ -16,7 +37,9 @@ export function calcSample(gr: Num, rt: Num, rhob: Num, nphi: Num, p: Params): S
   let phie: Num = null;
   if (vsh !== null && rhob !== null && nphi !== null) {
     const phid = (p.rhoMa - rhob) / (p.rhoMa - p.rhoFl);
-    phie = clamp(((phid + nphi) / 2) * (1 - vsh), 0, 0.4);
+    // NPHI is in sandstone units; correct it to this formation's matrix.
+    const neutron = nphi - MATRIX[matrix].nphiOffset;
+    phie = clamp(((phid + neutron) / 2) * (1 - vsh), 0, 0.4);
   }
 
   // Sw = ((a x Rw) / (PHIE^m x Rt))^(1/n), limited to 0-1. If PHIE < 0.01, Sw = 1.
@@ -34,7 +57,7 @@ export function calcSample(gr: Num, rt: Num, rhob: Num, nphi: Num, p: Params): S
     phie >= p.phiCut &&
     sw <= p.swCut;
 
-  return { vsh, phie, sw, pay };
+  return { vsh, phie, sw, pay, rock: vsh === null ? null : matrix };
 }
 
 export type PayInterval = {
@@ -52,6 +75,7 @@ export type Computed = {
   phie: Num[];
   sw: Num[];
   pay: boolean[];
+  rock: (Rock | null)[];
   zoneIndex: number[]; // which formation each sample is in
   netPay: number; // ft
   avgPhi: Num;
@@ -68,6 +92,7 @@ export function computeWell(well: Well): Computed {
     phie: new Array(count),
     sw: new Array(count),
     pay: new Array(count),
+    rock: new Array(count),
     zoneIndex: new Array(count),
     netPay: 0,
     avgPhi: null,
@@ -100,11 +125,12 @@ export function computeWell(well: Well): Computed {
 
   for (let i = 0; i < count; i++) {
     while (z + 1 < well.zones.length && depth[i] >= well.zones[z + 1].top) z++;
-    const r = calcSample(gr[i], rt[i], rhob[i], nphi[i], well.zones[z].params);
+    const r = calcSample(gr[i], rt[i], rhob[i], nphi[i], well.zones[z].params, well.zones[z].matrix);
     out.vsh[i] = r.vsh;
     out.phie[i] = r.phie;
     out.sw[i] = r.sw;
     out.pay[i] = r.pay;
+    out.rock[i] = r.rock;
     out.zoneIndex[i] = z;
 
     if (r.pay) {

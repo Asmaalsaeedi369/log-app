@@ -1,5 +1,7 @@
 // Shared types for wells, formations and parameters. Depth is in feet.
 
+import type { Matrix } from "./lithology";
+
 export type Num = number | null;
 
 export type Params = {
@@ -75,6 +77,7 @@ export type Zone = {
   id: string;
   name: string;
   top: number; // ft
+  matrix: Matrix; // reservoir rock of this formation
   params: Params;
 };
 

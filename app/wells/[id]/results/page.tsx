@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { btn, DemoStates, Notice, Shell, Spinner } from "@/components/ui";
+import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
 import { getComputed, type Computed } from "@/lib/quicklook";
 import { useWells } from "@/lib/store";
 import {
@@ -95,7 +96,7 @@ function AiSummary({ wellName, results }: { wellName: string; results: Computed 
 
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
-  const { wells, status, setParams } = useWells();
+  const { wells, status, setParams, setMatrix } = useWells();
   const well = wells.find((w) => w.id === id);
   const [zoneId, setZoneId] = useState<string | null>(null);
   // Text being typed that is not valid yet, keyed by "zone:param".
@@ -165,7 +166,7 @@ export default function ResultsPage() {
   }
 
   function reset() {
-    setParams(well!.id, zone.id, { ...DEFAULT_PARAMS });
+    setParams(well!.id, zone.id, { ...DEFAULT_PARAMS, rhoMa: MATRIX[zone.matrix].rhoMa });
     setDrafts({});
   }
 
@@ -260,6 +261,32 @@ export default function ResultsPage() {
               </button>
             ))}
           </div>
+
+          <p className="mt-4 font-semibold">Rock (matrix)</p>
+          <div role="group" aria-label="Rock" className="mt-1 grid grid-cols-3 gap-2">
+            {MATRIX_LIST.map((matrix) => (
+              <button
+                key={matrix}
+                type="button"
+                aria-pressed={zone.matrix === matrix}
+                onClick={() => {
+                  setMatrix(well.id, zone.id, matrix);
+                  setDrafts({});
+                }}
+                className={`min-h-11 rounded-lg border-2 px-1 text-sm font-semibold ${
+                  zone.matrix === matrix
+                    ? "border-accent bg-accent text-white"
+                    : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                }`}
+              >
+                {MATRIX[matrix].label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-sm text-slate-600">
+            Sets the matrix density and the neutron correction. Salt and
+            anhydrite are found automatically from density and neutron.
+          </p>
 
           <ul className="mt-2 divide-y divide-slate-300">
             {PARAM_META.map((p) => {

@@ -1,6 +1,7 @@
 // Reads an unwrapped LAS 2.0 file. Depth is returned in feet.
 // The LAS NULL value is always turned into null, never used as a number.
 
+import { parseMatrix, type Matrix } from "./lithology";
 import type { Curves, Num } from "./well";
 
 export const REQUIRED_CURVES = ["DEPT", "GR", "RT", "RHOB", "NPHI"] as const;
@@ -13,7 +14,7 @@ export type ParsedLas = {
   step: number;
   curves: Curves;
   found: string[]; // curve names QuickLook uses, in display order
-  formations: { name: string; top: number }[];
+  formations: { name: string; top: number; matrix: Matrix }[];
 };
 
 export class LasError extends Error {
@@ -32,7 +33,7 @@ export function parseLas(text: string, fileName: string): ParsedLas {
   const header: Record<string, { unit: string; data: string }> = {};
   const curveNames: string[] = [];
   const curveUnits: string[] = [];
-  const formations: { name: string; top: number }[] = [];
+  const formations: { name: string; top: number; matrix: Matrix }[] = [];
   const rows: number[][] = [];
 
   for (const raw of text.split(/\r?\n/)) {
@@ -47,9 +48,12 @@ export function parseLas(text: string, fileName: string): ParsedLas {
       continue;
     }
     if (section === "O") {
-      // QuickLook convention for formation tops: "FORMATION: name @ depth"
-      const top = /^FORMATION\s*:\s*(.+?)\s*@\s*(-?[\d.]+)/i.exec(line);
-      if (top) formations.push({ name: top[1], top: Number(top[2]) });
+      // QuickLook convention for formation tops:
+      //   FORMATION: name @ depth | MATRIX=limestone   (the matrix part is optional)
+      const top = /^FORMATION\s*:\s*(.+?)\s*@\s*(-?[\d.]+)(?:\s*\|\s*MATRIX\s*=\s*(\w+))?/i.exec(line);
+      if (top) {
+        formations.push({ name: top[1], top: Number(top[2]), matrix: parseMatrix(top[3]) });
+      }
       continue;
     }
     // Header line: MNEM.UNIT  DATA : DESCRIPTION
@@ -127,7 +131,7 @@ export function parseLas(text: string, fileName: string): ParsedLas {
       curveNames.includes(name),
     ),
     formations: formations
-      .map((f) => ({ name: f.name, top: f.top * toFeet }))
+      .map((f) => ({ ...f, top: f.top * toFeet }))
       .filter((f) => Number.isFinite(f.top) && f.top < base)
       .sort((a, b) => a.top - b.top),
   };

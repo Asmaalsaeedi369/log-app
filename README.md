@@ -33,6 +33,18 @@ dashed "Stage 1 preview" boxes let you see each state of a screen.
 - Each formation has its own GR clean, GR shale and cutoffs. Drag the handles
   on the log, or use the steppers on the Results screen.
 
+## Rock types
+
+- Each formation has a matrix: sandstone (2.65 g/cc), limestone (2.71) or
+  dolomite (2.87). Choosing one sets the matrix density and a neutron
+  correction, because NPHI is in sandstone units (limestone -0.04, dolomite
+  -0.07 v/v). These corrections are approximate quick-look values.
+- Salt and anhydrite are found automatically at each depth: NPHI below 0.05
+  with RHOB below 2.10 g/cc is salt, and with RHOB above 2.90 g/cc is
+  anhydrite. They get zero porosity and are never pay.
+- In a LAS file the matrix can follow a formation top:
+  `FORMATION: Reef @ 9120.0 | MATRIX=limestone`.
+
 ## Export
 
 "Export LAS" and "Export PDF" (Well View and Results) save Vsh, PHIE, Sw, the
@@ -41,9 +53,10 @@ and parameters used. The LAS export can be uploaded back into QuickLook.
 
 ## Test files
 
-`npm run make-wells` writes synthetic LAS files to `public/samples`: five good
+`npm run make-wells` writes synthetic LAS files to `public/samples`: seven good
 wells (clear pay, water-bearing, mostly shale, two formations with a hot sand,
-and one with NULL gaps and washouts) and three files that must be rejected.
+one with NULL gaps and washouts, a dolomite and limestone reservoir under
+anhydrite and salt, and a sandstone over a limestone) and three files that must be rejected.
 They can be downloaded from the Upload screen.
 
 ## Run it

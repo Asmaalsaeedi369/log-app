@@ -6,6 +6,15 @@ import { useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { LogPlot } from "@/components/LogPlot";
 import { btn, Notice, Shell } from "@/components/ui";
+import {
+  MATRIX,
+  MATRIX_LIST,
+  PAY_COLOR,
+  PORE_COLOR,
+  ROCK,
+  ROCK_LIST,
+  SHALE_COLOR,
+} from "@/lib/lithology";
 import { getComputed } from "@/lib/quicklook";
 import { useWells } from "@/lib/store";
 import { fmt } from "@/lib/well";
@@ -35,8 +44,17 @@ function MiniStat({ label, value, unit }: { label: string; value: string; unit: 
 export default function WellViewPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { wells, status, deleteWell, setParams, addFormationTop, renameZone, removeZone, moveTop } =
-    useWells();
+  const {
+    wells,
+    status,
+    deleteWell,
+    setParams,
+    setMatrix,
+    addFormationTop,
+    renameZone,
+    removeZone,
+    moveTop,
+  } = useWells();
   const well = wells.find((w) => w.id === id);
   const [selected, setSelected] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -103,9 +121,25 @@ export default function WellViewPage() {
         <MiniStat label="Avg Vsh" value={fmt(computed.avgVsh, 2)} unit="v/v" />
       </div>
 
-      <p className="mt-3 text-sm text-slate-700">
-        <span className="mr-1 inline-block h-3 w-5 border border-slate-500 bg-[#99f6e4] align-middle" />
-        Pay. Drag a green handle sideways to change that formation&apos;s
+      <ul aria-label="Colour key" className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+        {[
+          { label: "Pay", color: PAY_COLOR },
+          { label: "Shale", color: SHALE_COLOR },
+          ...ROCK_LIST.map((rock) => ROCK[rock]),
+          { label: "Porosity", color: PORE_COLOR },
+        ].map((item) => (
+          <li key={item.label} className="inline-flex items-center gap-1">
+            <span
+              className="inline-block h-3 w-5 border border-slate-600"
+              style={{ background: item.color }}
+            />
+            {item.label}
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-2 text-sm text-slate-700">
+        Drag a green handle sideways to change that formation&apos;s
         GR clean, GR shale or cutoff. Tap the Formation track to add a top;
         drag a top to move it. Tap the log to read values. Scroll sideways
         for more tracks.
@@ -184,6 +218,28 @@ export default function WellViewPage() {
                 className="mt-1 block min-h-12 w-full rounded-lg border-2 border-slate-400 bg-white px-3 text-base focus:border-accent focus:outline-none"
               />
             </label>
+            <p className="mt-3 text-sm font-semibold">Rock (matrix)</p>
+            <div role="group" aria-label="Rock" className="mt-1 grid grid-cols-3 gap-2">
+              {MATRIX_LIST.map((matrix) => (
+                <button
+                  key={matrix}
+                  type="button"
+                  aria-pressed={editing.matrix === matrix}
+                  onClick={() => setMatrix(well.id, editing.id, matrix)}
+                  className={`min-h-11 rounded-lg border-2 px-1 text-sm font-semibold ${
+                    editing.matrix === matrix
+                      ? "border-accent bg-accent text-white"
+                      : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                  }`}
+                >
+                  {MATRIX[matrix].label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-sm text-slate-600">
+              Sets the matrix density. Salt and anhydrite are found
+              automatically.
+            </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button
                 type="button"

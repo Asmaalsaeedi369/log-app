@@ -7,6 +7,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { PORE_COLOR, ROCK, ROCK_LIST, SHALE_COLOR } from "@/lib/lithology";
 import type { Computed } from "@/lib/quicklook";
 import type { Num, Params, Well, Zone } from "@/lib/well";
 
@@ -354,9 +355,22 @@ export function LogPlot({
       const phie = computed.phie[i] ?? 0;
       return Math.max(v, 1 - phie) * 100;
     });
+    // One fill per rock type. Sandstone, limestone and dolomite sit between
+    // the shale and the porosity; salt and anhydrite fill the whole track.
+    const rocks = ROCK_LIST.map((rock) => {
+      const here = (values: Num[] | null) =>
+        (values ?? []).map((v, i) => (computed.rock[i] === rock ? v : null));
+      const evaporite = rock === "salt" || rock === "anhydrite";
+      return {
+        rock,
+        d: evaporite
+          ? fillPath(here(zero), here(full), ys, "all")
+          : fillPath(here(vsh), here(sandEnd), ys, "all"),
+      };
+    });
     return {
       shale: fillPath(zero, vsh, ys, "all"),
-      sand: fillPath(vsh, sandEnd, ys, "all"),
+      rocks,
       pore: fillPath(sandEnd, full, ys, "all"),
       phie: linePath(positions(computed.phie, SCALE.phie), ys),
       sw: linePath(positions(computed.sw, SCALE.sw), ys),
@@ -557,11 +571,7 @@ export function LogPlot({
           </TrackHeader>
           <TrackHeader>
             <ScaleRow name="LITHOLOGY" left="0" unit="v/v" right="1" color="#0f172a" />
-            <p className="flex justify-between text-[10px] leading-4">
-              <Swatch color={COLOR.shale} label="shale" />
-              <Swatch color={COLOR.sand} label="sand" />
-              <Swatch color={COLOR.pore} label="por" />
-            </p>
+            <p className="text-center text-[10px] leading-4">shale | rock | porosity</p>
           </TrackHeader>
           <TrackHeader>
             <ScaleRow name="RT" left="0.2" unit="ohm.m" right="2000" color={COLOR.rt} />
@@ -637,9 +647,11 @@ export function LogPlot({
           {track(
             [],
             <>
-              {fill(calc.shale, COLOR.shale, 1)}
-              {fill(calc.sand, COLOR.sand, 1)}
-              {fill(calc.pore, COLOR.pore, 1)}
+              {fill(calc.shale, SHALE_COLOR, 1)}
+              {calc.rocks.map(({ rock, d }) => (
+                <path key={rock} d={d} fill={ROCK[rock].color} stroke="none" />
+              ))}
+              {fill(calc.pore, PORE_COLOR, 1)}
             </>,
             null,
             cutLines("vshCut", "Vsh≤", SCALE.unit, (f) => f, 0.05, 1, 1),

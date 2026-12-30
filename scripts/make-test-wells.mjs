@@ -4,7 +4,8 @@
 // Depth is in feet. Curves: DEPT, GR, RT, RHOB, NPHI, DT, CALI, BS.
 // Formation tops are written in the ~Other section as lines like
 //   FORMATION: A Sand @ 5080.0
-// which QuickLook reads. (LAS has no standard place for tops.)
+//   FORMATION: Reef @ 9120.0 | MATRIX=limestone
+// which QuickLook reads. The matrix is sandstone, limestone or dolomite. (LAS has no standard place for tops.)
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -34,6 +35,27 @@ const silt = { gr: 82, rt: 5, rhob: 2.48, nphi: 0.27, dt: 78, hole: 0.4 };
 const hotShale = { ...shale, gr: 142 };
 const hotOilSand = { ...oilSand(45), gr: 70 };
 const hotWetSand = { ...wetSand, gr: 72 };
+
+// Carbonates and evaporites. NPHI is in sandstone units, so limestone reads
+// about 0.04 and dolomite about 0.07 above its true porosity.
+const limestone = (phi, rt) => ({
+  gr: 15,
+  rt,
+  rhob: 2.71 - phi * 1.71,
+  nphi: phi + 0.04,
+  dt: 47.5 + phi * 141.5,
+  hole: -0.1,
+});
+const dolomite = (phi, rt) => ({
+  gr: 18,
+  rt,
+  rhob: 2.87 - phi * 1.87,
+  nphi: phi + 0.07,
+  dt: 43.5 + phi * 145.5,
+  hole: -0.1,
+});
+const anhydrite = { gr: 8, rt: 1500, rhob: 2.98, nphi: -0.01, dt: 50, hole: 0 };
+const salt = { gr: 10, rt: 1500, rhob: 2.04, nphi: -0.02, dt: 67, hole: 1.2 };
 
 const WELLS = [
   {
@@ -120,6 +142,51 @@ const WELLS = [
       { from: 4950, to: 4960, curves: ["GR", "RT", "RHOB", "NPHI", "DT", "CALI"] },
     ],
   },
+  {
+    // Anhydrite cap and salt over a dolomite and a limestone reservoir.
+    file: "falcon-6-carbonate-evaporite.las",
+    well: "FALCON-6",
+    seed: 88,
+    top: 9000,
+    base: 9300,
+    formations: [
+      ["Cap Shale", 9000],
+      ["Evaporite Seal", 9040],
+      ["Dolomite Reservoir", 9110, "dolomite"],
+      ["Limestone Reservoir", 9190, "limestone"],
+    ],
+    layers: [
+      [9000, 9040, shale],
+      [9040, 9070, anhydrite],
+      [9070, 9110, salt],
+      [9110, 9150, dolomite(0.14, 80)],
+      [9150, 9190, dolomite(0.03, 400)],
+      [9190, 9225, limestone(0.18, 40)],
+      [9225, 9265, limestone(0.16, 2)],
+      [9265, 9300, shale],
+    ],
+  },
+  {
+    // A sandstone formation over a limestone one, with a thin anhydrite bed.
+    file: "falcon-7-sand-over-limestone.las",
+    well: "FALCON-7",
+    seed: 99,
+    top: 8000,
+    base: 8250,
+    formations: [
+      ["Upper Sand", 8000],
+      ["Lower Limestone", 8120, "limestone"],
+    ],
+    layers: [
+      [8000, 8040, shale],
+      [8040, 8075, oilSand(45)],
+      [8075, 8120, shale],
+      [8120, 8132, anhydrite],
+      [8132, 8170, limestone(0.2, 30)],
+      [8170, 8215, limestone(0.05, 300)],
+      [8215, 8250, limestone(0.17, 1.8)],
+    ],
+  },
   // Files that should be rejected with a clear message:
   {
     file: "test-missing-nphi.las",
@@ -181,8 +248,8 @@ function makeLas(w) {
   }
   out.push("~Other Information");
   out.push(" SYNTHETIC WELL FOR TESTING. ALL DATA IS MADE UP.");
-  for (const [name, top] of w.formations) {
-    out.push(` FORMATION: ${name} @ ${top.toFixed(1)}`);
+  for (const [name, top, matrix] of w.formations) {
+    out.push(` FORMATION: ${name} @ ${top.toFixed(1)}${matrix ? ` | MATRIX=${matrix}` : ""}`);
   }
   out.push("~ASCII Log Data");
 

@@ -1,6 +1,8 @@
 // Writes a LAS 2.0 file with the input curves plus the calculated ones:
-// VSH, PHIE, SW, the lithology volumes (VSH + VSAND + PHIE = 1) and a pay flag.
+// VSH, PHIE, SW, the lithology volumes and a pay flag. At every depth
+// VSH + VSAND + VLIME + VDOLO + VANHY + VSALT + PHIE = 1.
 
+import { MATRIX, ROCK, type Rock } from "./lithology";
 import type { Computed } from "./quicklook";
 import { PARAM_META, type Num, type Well } from "./well";
 
@@ -13,11 +15,20 @@ function headerLine(mnemonic: string, unit: string, data: string, description: s
 export function buildLas(well: Well, computed: Computed): string {
   const c = well.curves;
 
-  // Sand matrix volume, so that shale + sand + porosity = 1.
-  const vsand: Num[] = computed.vsh.map((vsh, i) => {
-    const phie = computed.phie[i];
-    return vsh === null || phie === null ? null : Math.max(0, 1 - vsh - phie);
-  });
+  // Volume of one rock type: whatever is left after shale and porosity.
+  const volume = (rock: Rock): Num[] =>
+    computed.rock.map((r, i) => {
+      if (r === null) return null;
+      if (r !== rock) return 0;
+      return Math.max(0, 1 - (computed.vsh[i] ?? 0) - (computed.phie[i] ?? 0));
+    });
+  const rockColumns: [string, Rock][] = [
+    ["VSAND", "sandstone"],
+    ["VLIME", "limestone"],
+    ["VDOLO", "dolomite"],
+    ["VANHY", "anhydrite"],
+    ["VSALT", "salt"],
+  ];
 
   const columns: { name: string; unit: string; description: string; values: Num[] }[] = [
     { name: "GR", unit: "GAPI", description: "Gamma ray", values: c.gr },
@@ -32,7 +43,12 @@ export function buildLas(well: Well, computed: Computed): string {
     { name: "VSH", unit: "V/V", description: "QuickLook shale volume", values: computed.vsh },
     { name: "PHIE", unit: "V/V", description: "QuickLook effective porosity", values: computed.phie },
     { name: "SW", unit: "V/V", description: "QuickLook water saturation", values: computed.sw },
-    { name: "VSAND", unit: "V/V", description: "QuickLook sand volume (1 - VSH - PHIE)", values: vsand },
+    ...rockColumns.map(([name, rock]) => ({
+      name,
+      unit: "V/V",
+      description: `QuickLook ${ROCK[rock].label.toLowerCase()} volume`,
+      values: volume(rock),
+    })),
     {
       name: "PAY",
       unit: "",
@@ -58,11 +74,13 @@ export function buildLas(well: Well, computed: Computed): string {
   out.push(" Exported from QuickLook. Quick-look results: check before use.");
   out.push(` Net pay ${computed.netPay.toFixed(1)} ft. Averages are over pay samples only.`);
   for (const zone of well.zones) {
-    out.push(` FORMATION: ${zone.name} @ ${zone.top.toFixed(1)}`);
+    out.push(` FORMATION: ${zone.name} @ ${zone.top.toFixed(1)} | MATRIX=${zone.matrix}`);
   }
   for (const zone of well.zones) {
     const values = PARAM_META.map((p) => `${p.key}=${zone.params[p.key].toFixed(p.decimals)}`);
-    out.push(` PARAMETERS ${zone.name}: ${values.join(", ")}`);
+    out.push(
+      ` PARAMETERS ${zone.name}: matrix=${MATRIX[zone.matrix].label}, ${values.join(", ")}`,
+    );
   }
   out.push("~ASCII Log Data");
   for (let i = 0; i < c.depth.length; i++) {

@@ -3,6 +3,7 @@
 // it needs. The PDF is drawn with lines and shapes, so it stays sharp.
 
 import { jsPDF } from "jspdf";
+import { MATRIX, PAY_COLOR, PORE_COLOR, ROCK, ROCK_LIST, SHALE_COLOR } from "./lithology";
 import type { Computed } from "./quicklook";
 import { fmt, PARAM_META, type Num, type Well } from "./well";
 
@@ -151,7 +152,7 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
   doc.line(MARGIN, y + 4, MARGIN + width, y + 4);
   y += 16;
   for (const zone of well.zones) {
-    text(zone.name.slice(0, 24), MARGIN, y, 8);
+    text(`${zone.name.slice(0, 15)} [${MATRIX[zone.matrix].label.slice(0, 4)}]`, MARGIN, y, 8);
     text(fmt(zone.top, 1), MARGIN + nameW + topW - 4, y, 8, { align: "right" });
     order.forEach((key, i) => {
       const decimals = PARAM_META.find((p) => p.key === key)!.decimals;
@@ -213,7 +214,21 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
     const bottom = yOf(to);
 
     text(`${well.name}   ${fmt(from, 0)}-${fmt(to, 0)} ft`, MARGIN, MARGIN + 12, 12, { bold: true });
-    text("Shaded = pay. Dashed line = cutoff.", right, MARGIN + 12, 8, { color: COLOR.grey, align: "right" });
+    // Colour key, right-aligned on the title line.
+    const keyItems: [string, string][] = [
+      [PAY_COLOR, "Pay"],
+      [SHALE_COLOR, "Shale"],
+      ...ROCK_LIST.map((r): [string, string] => [ROCK[r].color, ROCK[r].label.slice(0, 4)]),
+      [PORE_COLOR, "Por"],
+    ];
+    keyItems.forEach(([color, label], n) => {
+      const x = right - (keyItems.length - n) * 38;
+      doc.setFillColor(color);
+      doc.setDrawColor(COLOR.grey);
+      doc.setLineWidth(0.4);
+      doc.rect(x, MARGIN + 6, 7, 7, "FD");
+      text(label, x + 9, MARGIN + 12, 7);
+    });
 
     // Sample range on this page.
     let i0 = 0;
@@ -222,7 +237,7 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
     while (i1 + 1 < c.depth.length && c.depth[i1 + 1] <= to + 1e-6) i1++;
 
     // Pay shading behind the curve tracks.
-    doc.setFillColor(COLOR.pay);
+    doc.setFillColor(PAY_COLOR);
     for (const p of computed.intervals) {
       const a = Math.max(p.top, from);
       const b = Math.min(p.base, to);
@@ -255,9 +270,17 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
       const v = computed.vsh[i];
       return v === null ? null : Math.max(v, 1 - (computed.phie[i] ?? 0));
     };
-    band((i) => (computed.vsh[i] === null ? null : 0), vshAt, COLOR.shale);
-    band(vshAt, sandEnd, COLOR.sand);
-    band(sandEnd, (i) => (computed.vsh[i] === null ? null : 1), COLOR.pore);
+    band((i) => (computed.vsh[i] === null ? null : 0), vshAt, SHALE_COLOR);
+    for (const rock of ROCK_LIST) {
+      const here = (edge: (i: number) => Num) => (i: number) =>
+        computed.rock[i] === rock ? edge(i) : null;
+      if (rock === "salt" || rock === "anhydrite") {
+        band(here(() => 0), here(() => 1), ROCK[rock].color);
+      } else {
+        band(here(vshAt), here(sandEnd), ROCK[rock].color);
+      }
+    }
+    band(sandEnd, (i) => (computed.vsh[i] === null ? null : 1), PORE_COLOR);
 
     // Depth grid and labels.
     for (let d = Math.ceil(from / 10) * 10; d <= to + 1e-6; d += 10) {
@@ -341,14 +364,6 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
       if (t.left) text(t.left, x0 + 3, BODY_TOP - 6, 7);
       if (t.right) text(t.right, x1 - 3, BODY_TOP - 6, 7, { align: "right" });
     }
-    // Lithology key.
-    const key = xOf.lith;
-    ([[COLOR.shale, "shale"], [COLOR.sand, "sand"], [COLOR.pore, "por"]] as const).forEach(([color, label], i) => {
-      const x = key.x0 + 4 + i * 29;
-      doc.setFillColor(color);
-      doc.rect(x, BODY_TOP - HEADER_H + 17, 5, 5, "F");
-      text(label, x + 7, BODY_TOP - HEADER_H + 22, 6);
-    });
 
     footer(page);
   }
