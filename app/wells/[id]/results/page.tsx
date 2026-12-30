@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { ExportButtons } from "@/components/ExportButtons";
 import { btn, DemoStates, Notice, Shell, Spinner } from "@/components/ui";
 import { getComputed, type Computed } from "@/lib/quicklook";
 import { useWells } from "@/lib/store";
@@ -217,6 +218,15 @@ export default function ResultsPage() {
                 ))}
               </ul>
             )}
+          </section>
+
+          <section className="rounded-lg border border-slate-300 bg-white p-4">
+            <h2 className="text-lg font-bold">Export</h2>
+            <p className="mb-3 mt-1 text-sm text-slate-600">
+              Vsh, PHIE, Sw and lithology for the whole log, with the
+              formations and parameters used.
+            </p>
+            <ExportButtons well={well} />
           </section>
 
           <AiSummary key={well.id} wellName={well.name} results={results} />

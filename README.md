@@ -28,9 +28,16 @@ dashed "Stage 1 preview" boxes let you see each state of a screen.
 - Required curves: DEPT, GR, RT, RHOB, NPHI. Optional: DT, CALI, BS.
 - Only unwrapped LAS 2.0, up to 5 MB per file.
 - Formation tops are read from the `~Other` section, one per line, as
-  `FORMATION: name @ depth`. You can also add a top by tapping the log.
+  `FORMATION: name @ depth`. On the Formation track you can tap to add a top,
+  drag a top to move it, and tap a name to rename or remove it.
 - Each formation has its own GR clean, GR shale and cutoffs. Drag the handles
   on the log, or use the steppers on the Results screen.
+
+## Export
+
+"Export LAS" and "Export PDF" (Well View and Results) save Vsh, PHIE, Sw, the
+lithology volumes and the pay flag for the whole log, with the formation tops
+and parameters used. The LAS export can be uploaded back into QuickLook.
 
 ## Test files
 

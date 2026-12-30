@@ -8,12 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import type { Computed } from "@/lib/quicklook";
-import type { Num, Params, Well } from "@/lib/well";
+import type { Num, Params, Well, Zone } from "@/lib/well";
 
 const PX_PER_FT = 3;
-// Depth column, then 8 tracks. On a phone the log scrolls sideways.
-const COLUMNS = { gridTemplateColumns: "44px repeat(8, minmax(96px, 1fr))" };
-const MIN_WIDTH = 44 + 8 * 96;
+// Depth column, formation track, then 8 tracks. On a phone the log scrolls sideways.
+const COLUMNS = { gridTemplateColumns: "44px 80px repeat(8, minmax(96px, 1fr))" };
+const MIN_WIDTH = 44 + 80 + 8 * 96;
 
 // Printed-log colours.
 const COLOR = {
@@ -205,6 +205,94 @@ function CutLine({
   );
 }
 
+// The formation track. Tap empty space to add a top, tap a name to rename or
+// remove it, and drag a top's handle up or down to move it.
+function FormationTrack({
+  zones,
+  wellTop,
+  step,
+  onAddTop,
+  onEditZone,
+  onMoveTop,
+}: {
+  zones: { zone: Zone; y: number; height: number }[];
+  wellTop: number;
+  step: number;
+  onAddTop: (depth: number) => void;
+  onEditZone: (zoneId: string) => void;
+  onMoveTop: (zoneId: string, depth: number) => void;
+}) {
+  const depthAt = (clientY: number, element: Element) => {
+    const box = element.getBoundingClientRect();
+    const depth = wellTop + (clientY - box.top) / PX_PER_FT;
+    return wellTop + Math.round((depth - wellTop) / step) * step;
+  };
+
+  function add(event: MouseEvent<HTMLDivElement>) {
+    event.stopPropagation(); // do not also read values at this depth
+    onAddTop(depthAt(event.clientY, event.currentTarget));
+  }
+
+  function drag(event: PointerEvent<HTMLButtonElement>, zoneId: string) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const track = event.currentTarget.closest("[data-formations]");
+    if (track) onMoveTop(zoneId, depthAt(event.clientY, track));
+  }
+
+  function key(event: KeyboardEvent<HTMLButtonElement>, zone: Zone) {
+    if (event.key === "ArrowUp") onMoveTop(zone.id, zone.top - step);
+    else if (event.key === "ArrowDown") onMoveTop(zone.id, zone.top + step);
+    else return;
+    event.preventDefault();
+  }
+
+  return (
+    <div
+      data-formations
+      className="relative cursor-copy border-l border-slate-500"
+      onClick={add}
+    >
+      {zones.map(({ zone, y: top, height }, i) => (
+        <div
+          key={zone.id}
+          className={`absolute inset-x-0 overflow-hidden ${i % 2 ? "bg-slate-200" : "bg-slate-50"}`}
+          style={{ top, height }}
+        >
+          <button
+            type="button"
+            aria-label={`Edit formation ${zone.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditZone(zone.id);
+            }}
+            className={`block min-h-11 w-full px-1 text-left text-[11px] font-bold leading-tight underline focus-visible:outline-2 focus-visible:outline-accent ${i === 0 ? "" : "pt-6"}`}
+            style={{ overflowWrap: "anywhere" }}
+          >
+            {zone.name}
+          </button>
+        </div>
+      ))}
+      {zones.slice(1).map(({ zone, y: top }) => (
+        <button
+          key={zone.id}
+          type="button"
+          aria-label={`Top of ${zone.name} at ${zone.top.toFixed(1)} feet. Drag up or down, or use the arrow keys.`}
+          className="absolute inset-x-0 flex h-11 -translate-y-1/2 cursor-ns-resize touch-none items-center justify-center focus-visible:outline-2 focus-visible:outline-slate-900"
+          style={{ top }}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => drag(e, zone.id)}
+          onKeyDown={(e) => key(e, zone)}
+        >
+          <span className="whitespace-nowrap rounded-full border border-white bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+            ↕ {zone.top.toFixed(1)}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const round = (v: number, step: number) => Math.round(v / step) * step;
 const limit = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -214,12 +302,18 @@ export function LogPlot({
   selected,
   onSelect,
   onParams,
+  onAddTop,
+  onEditZone,
+  onMoveTop,
 }: {
   well: Well;
   computed: Computed;
   selected: number | null;
   onSelect: (index: number) => void;
   onParams: (zoneId: string, patch: Partial<Params>) => void;
+  onAddTop: (depth: number) => void;
+  onEditZone: (zoneId: string) => void;
+  onMoveTop: (zoneId: string, depth: number) => void;
 }) {
   const height = (well.base - well.top) * PX_PER_FT;
   const y = (depth: number) => (depth - well.top) * PX_PER_FT;
@@ -446,6 +540,10 @@ export function LogPlot({
             <p className="text-xs font-bold">Depth</p>
             <p className="font-mono text-[10px] leading-4">ft</p>
           </div>
+          <div className="flex flex-col justify-end border-l border-slate-500 px-1 py-1 text-center">
+            <p className="text-xs font-bold">FORMATION</p>
+            <p className="text-[10px] leading-4">tap to add a top</p>
+          </div>
           <TrackHeader>
             <ScaleRow name="BS" left="5" unit="in" right="25" color={COLOR.bs} dashed />
             <ScaleRow name="CALI" left="5" unit="in" right="25" color={COLOR.cali} />
@@ -488,6 +586,7 @@ export function LogPlot({
         </div>
 
         <div
+          data-body
           className="relative grid cursor-crosshair"
           style={{ ...COLUMNS, height }}
           onClick={pick}
@@ -513,6 +612,15 @@ export function LogPlot({
               </span>
             ))}
           </div>
+
+          <FormationTrack
+            zones={zones}
+            wellTop={well.top}
+            step={well.step}
+            onAddTop={onAddTop}
+            onEditZone={onEditZone}
+            onMoveTop={onMoveTop}
+          />
 
           {track(
             linearGrid,
@@ -563,17 +671,13 @@ export function LogPlot({
             cutLines("swCut", "Sw≤", SCALE.sw, (f) => 1 - f, 0.05, 1, -1),
           )}
 
-          {/* Formation tops and names */}
-          {zones.map(({ zone, y: top }, i) => (
+          {/* Formation tops across all tracks */}
+          {zones.slice(1).map(({ zone, y: top }) => (
             <div
               key={zone.id}
-              className={`pointer-events-none absolute inset-x-0 ${i === 0 ? "" : "border-t-2 border-slate-900"}`}
-              style={{ top }}
-            >
-              <span className="sticky left-12 ml-12 inline-block rounded-br bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                {zone.name}
-              </span>
-            </div>
+              className="pointer-events-none absolute inset-x-0 border-t-2 border-slate-900"
+              style={{ top: top - 1 }}
+            />
           ))}
 
           {selectedDepth !== null ? (

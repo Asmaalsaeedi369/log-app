@@ -37,7 +37,10 @@ type WellsStore = {
   addSampleWell: () => Promise<string>;
   deleteWell: (id: string) => void;
   setParams: (wellId: string, zoneId: string, patch: Partial<Params>) => void;
-  addFormationTop: (wellId: string, depth: number) => void;
+  addFormationTop: (wellId: string, depth: number) => string;
+  renameZone: (wellId: string, zoneId: string, name: string) => void;
+  removeZone: (wellId: string, zoneId: string) => void;
+  moveTop: (wellId: string, zoneId: string, depth: number) => void;
 };
 
 const WellsContext = createContext<WellsStore | null>(null);
@@ -129,6 +132,7 @@ export function WellsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addFormationTop = useCallback<WellsStore["addFormationTop"]>((wellId, depth) => {
+    const zoneId = `${wellId}-t${nextId.current++}`;
     setWells((list) =>
       list.map((w) => {
         if (w.id !== wellId) return w;
@@ -137,12 +141,50 @@ export function WellsProvider({ children }: { children: ReactNode }) {
         // The new formation starts with the settings of the one it splits.
         const parent = [...w.zones].reverse().find((z) => z.top <= depth) ?? w.zones[0];
         const zone: Zone = {
-          id: `${w.id}-z${w.zones.length + 1}-${Math.round(depth * 10)}`,
+          id: zoneId,
           name: `Formation ${w.zones.length + 1}`,
           top: depth,
           params: { ...parent.params },
         };
         return { ...w, zones: [...w.zones, zone].sort((a, b) => a.top - b.top) };
+      }),
+    );
+    return zoneId;
+  }, []);
+
+  const renameZone = useCallback<WellsStore["renameZone"]>((wellId, zoneId, name) => {
+    setWells((list) =>
+      list.map((w) =>
+        w.id !== wellId
+          ? w
+          : { ...w, zones: w.zones.map((z) => (z.id === zoneId ? { ...z, name } : z)) },
+      ),
+    );
+  }, []);
+
+  // Removing a top merges the formation into the one above it.
+  const removeZone = useCallback<WellsStore["removeZone"]>((wellId, zoneId) => {
+    setWells((list) =>
+      list.map((w) =>
+        w.id !== wellId || w.zones[0].id === zoneId
+          ? w
+          : { ...w, zones: w.zones.filter((z) => z.id !== zoneId) },
+      ),
+    );
+  }, []);
+
+  const moveTop = useCallback<WellsStore["moveTop"]>((wellId, zoneId, depth) => {
+    setWells((list) =>
+      list.map((w) => {
+        if (w.id !== wellId) return w;
+        const index = w.zones.findIndex((z) => z.id === zoneId);
+        if (index <= 0) return w; // the first formation starts at the top of the log
+        const lowest = w.zones[index - 1].top + w.step;
+        const highest = (w.zones[index + 1]?.top ?? w.base) - w.step;
+        const snapped = w.top + Math.round((depth - w.top) / w.step) * w.step;
+        const top = Math.min(highest, Math.max(lowest, snapped));
+        if (top === w.zones[index].top) return w;
+        return { ...w, zones: w.zones.map((z, i) => (i === index ? { ...z, top } : z)) };
       }),
     );
   }, []);
@@ -156,8 +198,22 @@ export function WellsProvider({ children }: { children: ReactNode }) {
       deleteWell,
       setParams,
       addFormationTop,
+      renameZone,
+      removeZone,
+      moveTop,
     }),
-    [wells, status, addParsedWells, addSampleWell, deleteWell, setParams, addFormationTop],
+    [
+      wells,
+      status,
+      addParsedWells,
+      addSampleWell,
+      deleteWell,
+      setParams,
+      addFormationTop,
+      renameZone,
+      removeZone,
+      moveTop,
+    ],
   );
 
   return <WellsContext.Provider value={value}>{children}</WellsContext.Provider>;
