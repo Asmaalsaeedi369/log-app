@@ -22,6 +22,8 @@ const COLOR = {
   bs: "#0f172a",
   gr: "#15803d",
   rt: "#0f172a",
+  rm: "#b45309",
+  rs: "#0891b2",
   rhob: "#b91c1c",
   nphi: "#1d4ed8",
   dt: "#7e22ce",
@@ -109,6 +111,7 @@ function ScaleRow({
   right,
   color,
   dashed = false,
+  dotted = false,
 }: {
   name: string;
   left: string;
@@ -116,13 +119,17 @@ function ScaleRow({
   right: string;
   color: string;
   dashed?: boolean;
+  dotted?: boolean;
 }) {
   return (
     <div style={{ color }}>
       <p className="text-center text-xs font-bold">{name}</p>
       <div
         className="border-t-2"
-        style={{ borderColor: color, borderTopStyle: dashed ? "dashed" : "solid" }}
+        style={{
+          borderColor: color,
+          borderTopStyle: dotted ? "dotted" : dashed ? "dashed" : "solid",
+        }}
       />
       <p className="flex justify-between font-mono text-[10px] leading-4">
         <span>{left}</span>
@@ -335,6 +342,8 @@ export function LogPlot({
       mudcake: fillPath(bs, cali, ys, "a>b"), // caliper smaller than the bit
       gr: linePath(positions(c.gr, SCALE.gr), ys),
       rt: linePath(positions(c.rt, SCALE.rt), ys),
+      rm: linePath(positions(c.rm, SCALE.rt), ys),
+      rs: linePath(positions(c.rs, SCALE.rt), ys),
       rhob: linePath(rhob, ys),
       nphi: linePath(nphi, ys),
       ndShale: fillPath(nphi, rhob, ys, "a<b"), // neutron left of density
@@ -412,13 +421,14 @@ export function LogPlot({
     />
   );
 
-  const curve = (d: string, color: string, dashed = false) => (
+  // dash: true for the standard dashes, or a custom dash pattern.
+  const curve = (d: string, color: string, dash: boolean | string = false) => (
     <path
       d={d}
       fill="none"
       stroke={color}
       strokeWidth={1.5}
-      strokeDasharray={dashed ? "5 3" : undefined}
+      strokeDasharray={dash === true ? "5 3" : dash || undefined}
       strokeLinejoin="round"
       vectorEffect="non-scaling-stroke"
     />
@@ -574,7 +584,9 @@ export function LogPlot({
             <p className="text-center text-[10px] leading-4">shale | rock | porosity</p>
           </TrackHeader>
           <TrackHeader>
-            <ScaleRow name="RT" left="0.2" unit="ohm.m" right="2000" color={COLOR.rt} />
+            <ScaleRow name="RS shallow" left="0.2" unit="ohm.m" right="2000" color={COLOR.rs} dotted />
+            <ScaleRow name="RM medium" left="0.2" unit="ohm.m" right="2000" color={COLOR.rm} dashed />
+            <ScaleRow name="RT deep" left="0.2" unit="ohm.m" right="2000" color={COLOR.rt} />
           </TrackHeader>
           <TrackHeader>
             <ScaleRow name="RHOB" left="1.95" unit="g/cc" right="2.95" color={COLOR.rhob} />
@@ -657,7 +669,15 @@ export function LogPlot({
             cutLines("vshCut", "Vsh≤", SCALE.unit, (f) => f, 0.05, 1, 1),
             false,
           )}
-          {track(logGrid, null, curve(raw.rt, COLOR.rt))}
+          {track(
+            logGrid,
+            null,
+            <>
+              {curve(raw.rs, COLOR.rs, "2 3")}
+              {curve(raw.rm, COLOR.rm, "6 3")}
+              {curve(raw.rt, COLOR.rt)}
+            </>,
+          )}
           {track(
             linearGrid,
             <>

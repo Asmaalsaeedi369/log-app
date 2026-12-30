@@ -25,7 +25,9 @@ dashed "Stage 1 preview" boxes let you see each state of a screen.
 ## Conventions
 
 - Depth is in feet. A LAS file in metres is converted to feet.
-- Required curves: DEPT, GR, RT, RHOB, NPHI. Optional: DT, CALI, BS.
+- Required curves: DEPT, GR, RT (deep resistivity), RHOB, NPHI. Optional: RM
+  (medium resistivity; ILM or LLS also accepted), RS (shallow resistivity; RXO,
+  MSFL or SFLU also accepted), DT, CALI, BS.
 - Only unwrapped LAS 2.0, up to 5 MB per file.
 - Formation tops are read from the `~Other` section, one per line, as
   `FORMATION: name @ depth`. On the Formation track you can tap to add a top,

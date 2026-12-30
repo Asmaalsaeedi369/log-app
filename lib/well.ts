@@ -84,7 +84,9 @@ export type Zone = {
 export type Curves = {
   depth: number[]; // ft
   gr: Num[]; // API
-  rt: Num[]; // ohm.m
+  rt: Num[]; // ohm.m, deep resistivity
+  rm: Num[] | null; // ohm.m, medium resistivity (optional)
+  rs: Num[] | null; // ohm.m, shallow resistivity (optional)
   rhob: Num[]; // g/cc
   nphi: Num[]; // v/v, sandstone units
   dt: Num[] | null; // us/ft (optional)

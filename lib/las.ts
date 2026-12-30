@@ -5,7 +5,16 @@ import { parseMatrix, type Matrix } from "./lithology";
 import type { Curves, Num } from "./well";
 
 export const REQUIRED_CURVES = ["DEPT", "GR", "RT", "RHOB", "NPHI"] as const;
-export const OPTIONAL_CURVES = ["DT", "CALI", "BS"] as const;
+export const OPTIONAL_CURVES = ["RM", "RS", "DT", "CALI", "BS"] as const;
+
+// Other common names for the medium and shallow resistivity curves.
+const ALIASES: Record<string, string> = {
+  ILM: "RM",
+  LLS: "RM",
+  RXO: "RS",
+  MSFL: "RS",
+  SFLU: "RS",
+};
 
 export type ParsedLas = {
   name: string;
@@ -61,7 +70,9 @@ export function parseLas(text: string, fileName: string): ParsedLas {
     if (!parts) continue;
     const mnemonic = parts[1].toUpperCase();
     if (section === "C") {
-      curveNames.push(mnemonic === "DEPTH" ? "DEPT" : mnemonic);
+      const name = mnemonic === "DEPTH" ? "DEPT" : mnemonic;
+      // An alias is only used if the file does not also have the real name.
+      curveNames.push(ALIASES[name] && !curveNames.includes(ALIASES[name]) ? ALIASES[name] : name);
       curveUnits.push(parts[2].toUpperCase());
     } else if (section === "V" || section === "W") {
       header[mnemonic] = { unit: parts[2].toUpperCase(), data: parts[3] };
@@ -121,6 +132,8 @@ export function parseLas(text: string, fileName: string): ParsedLas {
       depth,
       gr: column("GR")!,
       rt: column("RT")!,
+      rm: column("RM"),
+      rs: column("RS"),
       rhob: column("RHOB")!,
       nphi: column("NPHI")!,
       dt: column("DT"),

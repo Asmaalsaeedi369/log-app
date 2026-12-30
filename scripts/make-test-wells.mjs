@@ -1,7 +1,8 @@
 // Creates synthetic (made-up) LAS 2.0 test wells in public/samples.
 // Run with: npm run make-wells
 //
-// Depth is in feet. Curves: DEPT, GR, RT, RHOB, NPHI, DT, CALI, BS.
+// Depth is in feet. Curves: DEPT, GR, RT (deep), RM (medium), RS (shallow),
+// RHOB, NPHI, DT, CALI, BS.
 // Formation tops are written in the ~Other section as lines like
 //   FORMATION: A Sand @ 5080.0
 //   FORMATION: Reef @ 9120.0 | MATRIX=limestone
@@ -28,8 +29,12 @@ function seeded(seed) {
 // Rock types. "hole" is how much bigger (+) or smaller (-) the hole is
 // than the bit, in inches: shale washes out, sand builds mudcake.
 const shale = { gr: 105, rt: 4, rhob: 2.52, nphi: 0.33, dt: 95, hole: 1.6 };
-const oilSand = (rt) => ({ gr: 32, rt, rhob: 2.29, nphi: 0.22, dt: 85, hole: -0.25 });
-const wetSand = { gr: 34, rt: 1.2, rhob: 2.27, nphi: 0.23, dt: 86, hole: -0.25 };
+// "inv" is the mud-filtrate invasion: it makes the shallow and medium
+// resistivity differ from the deep one in rock that fluid can enter.
+//   oil: shallow < medium < deep     wet: shallow > medium > deep
+const INVASION = { oil: { rs: 0.45, rm: 0.7 }, wet: { rs: 5, rm: 2.2 } };
+const oilSand = (rt) => ({ gr: 32, rt, rhob: 2.29, nphi: 0.22, dt: 85, hole: -0.25, inv: "oil" });
+const wetSand = { gr: 34, rt: 1.2, rhob: 2.27, nphi: 0.23, dt: 86, hole: -0.25, inv: "wet" };
 const silt = { gr: 82, rt: 5, rhob: 2.48, nphi: 0.27, dt: 78, hole: 0.4 };
 // A "hot" (radioactive) sand: clean rock, but high gamma ray.
 const hotShale = { ...shale, gr: 142 };
@@ -45,6 +50,7 @@ const limestone = (phi, rt) => ({
   nphi: phi + 0.04,
   dt: 47.5 + phi * 141.5,
   hole: -0.1,
+  inv: phi < 0.08 ? undefined : rt > 10 ? "oil" : "wet",
 });
 const dolomite = (phi, rt) => ({
   gr: 18,
@@ -53,6 +59,7 @@ const dolomite = (phi, rt) => ({
   nphi: phi + 0.07,
   dt: 43.5 + phi * 145.5,
   hole: -0.1,
+  inv: phi < 0.08 ? undefined : rt > 10 ? "oil" : "wet",
 });
 const anhydrite = { gr: 8, rt: 1500, rhob: 2.98, nphi: -0.01, dt: 50, hole: 0 };
 const salt = { gr: 10, rt: 1500, rhob: 2.04, nphi: -0.02, dt: 67, hole: 1.2 };
@@ -139,7 +146,7 @@ const WELLS = [
     ],
     gaps: [
       { from: 4890, to: 4905, curves: ["NPHI"] },
-      { from: 4950, to: 4960, curves: ["GR", "RT", "RHOB", "NPHI", "DT", "CALI"] },
+      { from: 4950, to: 4960, curves: ["GR", "RT", "RM", "RS", "RHOB", "NPHI", "DT", "CALI"] },
     ],
   },
   {
@@ -213,7 +220,9 @@ const WELLS = [
 const CURVES = [
   ["DEPT", "FT", "Depth"],
   ["GR", "GAPI", "Gamma ray"],
-  ["RT", "OHMM", "True resistivity"],
+  ["RT", "OHMM", "Deep resistivity"],
+  ["RM", "OHMM", "Medium resistivity"],
+  ["RS", "OHMM", "Shallow resistivity"],
   ["RHOB", "G/C3", "Bulk density"],
   ["NPHI", "V/V", "Neutron porosity (sandstone units)"],
   ["DT", "US/F", "Sonic"],
@@ -260,10 +269,14 @@ function makeLas(w) {
       w.layers.find(([top, base]) => depth >= top && depth < base) ??
       w.layers[w.layers.length - 1]
     )[2];
+    const invasion = INVASION[layer.inv] ?? { rs: 1, rm: 1 };
+    const rt = layer.rt * (1 + noise(0.15));
     const values = {
       DEPT: depth,
       GR: layer.gr + noise(6),
-      RT: layer.rt * (1 + noise(0.15)),
+      RT: rt,
+      RM: rt * invasion.rm * (1 + noise(0.06)),
+      RS: rt * invasion.rs * (1 + noise(0.1)),
       RHOB: layer.rhob + noise(0.015),
       NPHI: layer.nphi + noise(0.012),
       DT: layer.dt + noise(2),

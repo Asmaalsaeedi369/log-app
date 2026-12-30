@@ -179,8 +179,10 @@ export default function WellViewPage() {
                 ×
               </button>
             </div>
-            <div className="mt-1 grid grid-cols-5 gap-x-2 gap-y-1 sm:grid-cols-10">
+            <div className="mt-1 grid grid-cols-6 gap-x-2 gap-y-1 sm:grid-cols-12">
               <Reading label="GR" value={fmt(c.gr[i], 0)} unit="API" />
+              <Reading label="RS" value={fmt(c.rs?.[i], 1)} unit="ohm.m" />
+              <Reading label="RM" value={fmt(c.rm?.[i], 1)} unit="ohm.m" />
               <Reading label="RT" value={fmt(c.rt[i], 1)} unit="ohm.m" />
               <Reading label="RHOB" value={fmt(c.rhob[i], 2)} unit="g/cc" />
               <Reading label="NPHI" value={fmt(c.nphi[i], 2)} unit="v/v" />

@@ -32,10 +32,12 @@ export function buildLas(well: Well, computed: Computed): string {
 
   const columns: { name: string; unit: string; description: string; values: Num[] }[] = [
     { name: "GR", unit: "GAPI", description: "Gamma ray", values: c.gr },
-    { name: "RT", unit: "OHMM", description: "True resistivity", values: c.rt },
+    { name: "RT", unit: "OHMM", description: "Deep resistivity", values: c.rt },
     { name: "RHOB", unit: "G/C3", description: "Bulk density", values: c.rhob },
     { name: "NPHI", unit: "V/V", description: "Neutron porosity (sandstone units)", values: c.nphi },
   ];
+  if (c.rm) columns.push({ name: "RM", unit: "OHMM", description: "Medium resistivity", values: c.rm });
+  if (c.rs) columns.push({ name: "RS", unit: "OHMM", description: "Shallow resistivity", values: c.rs });
   if (c.dt) columns.push({ name: "DT", unit: "US/F", description: "Sonic", values: c.dt });
   if (c.cali) columns.push({ name: "CALI", unit: "IN", description: "Caliper", values: c.cali });
   if (c.bs) columns.push({ name: "BS", unit: "IN", description: "Bit size", values: c.bs });
