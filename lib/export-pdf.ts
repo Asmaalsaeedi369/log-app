@@ -128,6 +128,7 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
   const paramLabels: Record<string, string> = {
     grClean: "GRcl",
     grShale: "GRsh",
+    phitShale: "PHITsh",
     rhoMa: "RHOma",
     rhoFl: "RHOfl",
     a: "a",
@@ -138,7 +139,7 @@ export function buildPdf(well: Well, computed: Computed): jsPDF {
     phiCut: "PHIE>=",
     swCut: "Sw<=",
   };
-  const order = ["grClean", "grShale", "rhoMa", "rhoFl", "a", "m", "n", "rw", "vshCut", "phiCut", "swCut"] as const;
+  const order = ["grClean", "grShale", "phitShale", "rhoMa", "rhoFl", "a", "m", "n", "rw", "vshCut", "phiCut", "swCut"] as const;
   const nameW = 110;
   const topW = 44;
   const colW = (width - nameW - topW) / order.length;

@@ -2,12 +2,14 @@
 
 import type { ParsedLas } from "./las";
 import { MATRIX, type Matrix } from "./lithology";
+import { withShalePicks } from "./picks";
 
 export type Num = number | null;
 
 export type Params = {
   grClean: number; // API
   grShale: number; // API
+  phitShale: number; // v/v, total porosity read in shale
   rhoMa: number; // g/cc
   rhoFl: number; // g/cc
   a: number;
@@ -24,6 +26,7 @@ export type ParamKey = keyof Params;
 export const DEFAULT_PARAMS: Params = {
   grClean: 20,
   grShale: 120,
+  phitShale: 0.2,
   rhoMa: 2.65,
   rhoFl: 1.0,
   a: 1,
@@ -47,6 +50,7 @@ export const PARAM_META: {
   { key: "swCut", label: "Sw cutoff (max)", unit: "v/v", step: 0.05, decimals: 2 },
   { key: "grClean", label: "GR clean", unit: "API", step: 5, decimals: 0 },
   { key: "grShale", label: "GR shale", unit: "API", step: 5, decimals: 0 },
+  { key: "phitShale", label: "PHIT shale", unit: "v/v", step: 0.01, decimals: 2 },
   { key: "rhoMa", label: "Matrix density", unit: "g/cc", step: 0.01, decimals: 2 },
   { key: "rhoFl", label: "Fluid density", unit: "g/cc", step: 0.01, decimals: 2 },
   { key: "rw", label: "Rw", unit: "ohm.m", step: 0.01, decimals: 2 },
@@ -59,7 +63,9 @@ export function validateParams(p: Params): Partial<Record<ParamKey, string>> {
   const errors: Partial<Record<ParamKey, string>> = {};
   for (const { key } of PARAM_META) {
     if (!Number.isFinite(p[key])) errors[key] = "Enter a number.";
-    else if (p[key] <= 0) errors[key] = "Must be greater than 0.";
+    else if (key === "phitShale") {
+      if (p[key] < 0 || p[key] > 0.4) errors[key] = "Must be between 0 and 0.40.";
+    } else if (p[key] <= 0) errors[key] = "Must be greater than 0.";
   }
   for (const key of ["vshCut", "phiCut", "swCut"] as const) {
     if (!errors[key] && p[key] > 1) errors[key] = "Must be between 0 and 1.";
@@ -110,8 +116,9 @@ export function fmt(value: Num | undefined, decimals: number): string {
   return value === null || value === undefined ? "—" : value.toFixed(decimals);
 }
 
-// Turns a parsed LAS file into a well with default parameters. A file with
-// no formation tops becomes one formation covering the whole log.
+// Turns a parsed LAS file into a well with default parameters, then picks
+// GR shale and PHIT shale for each formation from the log. A file with no
+// formation tops becomes one formation covering the whole log.
 export function wellFromLas(parsed: ParsedLas, id: string, fileName: string): Well {
   const tops =
     parsed.formations.length > 0
@@ -125,7 +132,7 @@ export function wellFromLas(parsed: ParsedLas, id: string, fileName: string): We
     matrix: f.matrix,
     params: { ...DEFAULT_PARAMS, rhoMa: MATRIX[f.matrix].rhoMa },
   }));
-  return {
+  return withShalePicks({
     id,
     name: parsed.name,
     fileName,
@@ -134,7 +141,7 @@ export function wellFromLas(parsed: ParsedLas, id: string, fileName: string): We
     step: parsed.step,
     curves: parsed.curves,
     zones,
-  };
+  });
 }
 
 // Formations read back from the database. They are checked before use, and
@@ -157,6 +164,8 @@ export function sanitizeZones(raw: unknown, fallback: Zone[], top: number, base:
     let ok = true;
     for (const { key } of PARAM_META) {
       const value = given[key];
+      // Wells saved before PHIT shale existed keep its default.
+      if (value === undefined && key === "phitShale") continue;
       if (typeof value !== "number") ok = false;
       else params[key] = value;
     }

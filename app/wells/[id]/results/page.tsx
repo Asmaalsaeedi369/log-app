@@ -8,6 +8,7 @@ import { LogPlot } from "@/components/LogPlot";
 import { ColourKey, ScaleEditor } from "@/components/ScaleEditor";
 import { btn, Notice, SaveState, Shell, Spinner } from "@/components/ui";
 import { MATRIX, MATRIX_LIST } from "@/lib/lithology";
+import { pickShale } from "@/lib/picks";
 import { getComputed } from "@/lib/quicklook";
 import type { ScaleKey } from "@/lib/scales";
 import { useWells } from "@/lib/store";
@@ -139,6 +140,7 @@ export default function ResultsPage() {
   const [zoneId, setZoneId] = useState<string | null>(null);
   // Text being typed that is not valid yet, keyed by "zone:param".
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<string | null>(null);
 
   if (!well) {
     return (
@@ -201,6 +203,22 @@ export default function ResultsPage() {
     const next = Number((zone.params[key] + direction * meta.step).toFixed(meta.decimals));
     if (commit(key, next)) clearDraft(key);
     else setDrafts((d) => ({ ...d, [`${zone.id}:${key}`]: next.toFixed(meta.decimals) }));
+  }
+
+  // Picks GR shale and PHIT shale for this formation from the log.
+  function pickFromLog() {
+    const index = well!.zones.findIndex((z) => z.id === zone.id);
+    const patch = pickShale(well!, index);
+    const changed = Object.keys(patch).length > 0;
+    if (changed) setParams(well!.id, zone.id, patch);
+    setDrafts({});
+    setPicked(
+      changed
+        ? `Picked for ${zone.name}:${patch.grShale !== undefined ? ` GR shale ${patch.grShale} API` : ""}${
+            patch.phitShale !== undefined ? ` PHIT shale ${patch.phitShale.toFixed(2)} v/v` : ""
+          }.`
+        : `No clear shale was found for ${zone.name}, so the values were not changed.`,
+    );
   }
 
   function reset() {
@@ -397,6 +415,20 @@ export default function ResultsPage() {
             Sets the matrix density and the neutron correction. Salt and
             anhydrite are found automatically from density and neutron.
           </p>
+
+          <p className="mt-4 font-semibold">Shale values</p>
+          <button type="button" onClick={pickFromLog} className={`${btn.secondary} mt-1 w-full`}>
+            Pick GR shale and PHIT shale from the log
+          </button>
+          <p className="mt-1 text-sm text-slate-600">
+            They are picked when a file is first loaded. Use this after you
+            move a top or change the rock. PHIE = PHIT − Vsh × PHIT shale.
+          </p>
+          {picked ? (
+            <p role="status" className="mt-1 text-sm font-semibold text-accent">
+              {picked}
+            </p>
+          ) : null}
 
           <ul className="mt-2 divide-y divide-slate-300">
             {PARAM_META.map((p) => {

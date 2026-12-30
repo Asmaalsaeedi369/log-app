@@ -7,11 +7,13 @@ const P = DEFAULT_PARAMS;
 
 describe("worked example you can check by hand", () => {
   // Inputs:  GR = 45 API, RT = 20 ohm.m, RHOB = 2.32 g/cc, NPHI = 0.20 v/v
-  // Defaults: GRclean 20, GRshale 120, RHOma 2.65, RHOfl 1.0, a 1, m 2, n 2, Rw 0.05
+  // Defaults: GRclean 20, GRshale 120, PHITshale 0.20, RHOma 2.65, RHOfl 1.0,
+  //           a 1, m 2, n 2, Rw 0.05
   //
   //   Vsh  = (45 - 20) / (120 - 20)                = 0.25
   //   PHID = (2.65 - 2.32) / (2.65 - 1.0)          = 0.20
-  //   PHIE = ((0.20 + 0.20) / 2) x (1 - 0.25)      = 0.15
+  //   PHIT = (0.20 + 0.20) / 2                     = 0.20
+  //   PHIE = 0.20 - 0.25 x 0.20                    = 0.15
   //   Sw   = ((1 x 0.05) / (0.15^2 x 20))^(1/2)
   //        = (0.05 / 0.45)^0.5                     = 0.3333
   //   Pay  : Vsh 0.25 <= 0.40, PHIE 0.15 >= 0.10, Sw 0.33 <= 0.50  -> pay
@@ -44,8 +46,29 @@ describe("Vsh", () => {
 });
 
 describe("PHIE", () => {
-  it("is reduced by shale: x (1 - Vsh)", () => {
-    // PHID 0.20, NPHI 0.20, Vsh 0.5 -> 0.20 x 0.5 = 0.10
+  it("uses the formation's own PHIT shale", () => {
+    // Vsh 0.25, PHIT 0.20. PHIT shale 0.30: 0.20 - 0.25 x 0.30 = 0.125
+    expect(calcSample(45, 20, 2.32, 0.2, { ...P, phitShale: 0.3 }).phie).toBeCloseTo(0.125, 10);
+    // PHIT shale 0.10: 0.20 - 0.25 x 0.10 = 0.175
+    expect(calcSample(45, 20, 2.32, 0.2, { ...P, phitShale: 0.1 }).phie).toBeCloseTo(0.175, 10);
+  });
+  it("is PHIT in clean rock and when PHIT shale is 0", () => {
+    expect(calcSample(20, 20, 2.32, 0.2, P).phie).toBeCloseTo(0.2, 10); // Vsh 0
+    expect(calcSample(70, 20, 2.32, 0.2, { ...P, phitShale: 0 }).phie).toBeCloseTo(0.2, 10);
+  });
+  it("is 0 in shale, and never below 0 or above PHIT", () => {
+    // Shale reading the same total porosity as PHIT shale: 0.20 - 1 x 0.20 = 0
+    expect(calcSample(120, 20, 2.32, 0.2, P).phie).toBe(0);
+    // Tight shaly rock: 0.05 - 0.8 x 0.20 would be negative, so 0.
+    expect(calcSample(100, 20, 2.5675, 0.05, P).phie).toBe(0);
+    for (const gr of [20, 45, 70, 100, 120]) {
+      const r = calcSample(gr, 20, 2.32, 0.2, { ...P, phitShale: 0.35 });
+      expect(r.phie!).toBeGreaterThanOrEqual(0);
+      expect(r.phie!).toBeLessThanOrEqual(r.phit!);
+    }
+  });
+  it("is reduced by shale: PHIT - Vsh x PHIT shale", () => {
+    // PHIT 0.20, Vsh 0.5, PHIT shale 0.20 -> 0.20 - 0.5 x 0.20 = 0.10
     expect(calcSample(70, 20, 2.32, 0.2, P).phie).toBeCloseTo(0.1, 10);
   });
   it("is never below 0", () => {
@@ -253,7 +276,7 @@ describe("total porosity (PHIT)", () => {
     for (const gr of [20, 45, 70, 120]) {
       const r = calcSample(gr, 20, 2.32, 0.2, P);
       expect(r.phit).toBeCloseTo(0.2, 10);
-      expect(r.phie).toBeCloseTo(0.2 * (1 - r.vsh!), 10);
+      expect(r.phie).toBeCloseTo(0.2 - r.vsh! * P.phitShale, 10);
       expect(r.phie!).toBeLessThanOrEqual(r.phit!);
     }
   });

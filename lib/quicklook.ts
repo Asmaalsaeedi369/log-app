@@ -44,7 +44,8 @@ export function calcSample(
   // PHID = (RHOma - RHOB) / (RHOma - RHOfl)
   // PHIT = (PHID + NPHI) / 2, limited to 0-0.4. Total porosity: it includes
   //        the water bound to the shale, and does not need GR.
-  // PHIE = PHIT x (1 - Vsh). Effective porosity.
+  // PHIE = PHIT - Vsh x PHITshale, limited to 0-PHIT. Effective porosity:
+  //        the shale's share of its own apparent porosity is taken away.
   let phit: Num = null;
   let phie: Num = null;
   let gas = false;
@@ -54,7 +55,8 @@ export function calcSample(
     const neutron = nphi - MATRIX[matrix].nphiOffset;
     phit = clamp((phid + neutron) / 2, 0, 0.4);
     if (vsh !== null) {
-      phie = phit * (1 - vsh);
+      phie = clamp(phit - vsh * p.phitShale, 0, phit);
+      if (phie < 1e-9) phie = 0; // rounding noise from the subtraction
       gas = phid - neutron > GAS_CROSSOVER_MIN;
     }
   }

@@ -165,11 +165,27 @@ Formulas, each with the formation's own parameters:
 Vsh  = (GR - GRclean) / (GRshale - GRclean)        limited to 0-1
 PHID = (RHOma - RHOB) / (RHOma - RHOfl)
 PHIT = (PHID + NPHI) / 2                           limited to 0-0.40 (total porosity)
-PHIE = PHIT x (1 - Vsh)                            (effective porosity)
+PHIE = PHIT - Vsh x PHITshale, limited to 0-PHIT   (effective porosity)
 Sw   = ((a x Rw) / (PHIE^m x RT))^(1/n)            limited to 0-1; 1 if PHIE < 0.01
 Pay  = Vsh <= Vsh cutoff, PHIE >= porosity cutoff and Sw <= Sw cutoff
 Net pay = number of pay samples x depth step
 ```
+
+**Shale values picked from the log.** When a file is loaded, each formation
+gets its own GR shale and PHIT shale:
+
+- GR shale is the middle GR value of the shaly half of the formation (above
+  the midpoint between its 5% and 95% GR values). A formation with less than
+  30 API of GR contrast uses the whole well instead.
+- PHIT shale is the middle total porosity of the samples with Vsh of 0.9 or
+  more, in the formation or, if it has too few, in the whole well.
+- If the log has no clear shale, the defaults stay (GR shale 120, PHIT shale
+  0.20). GR clean is not picked.
+
+The "Pick GR shale and PHIT shale from the log" button on Results repeats the
+pick for one formation. Wells saved before this change keep their saved GR
+shale until the button is used. These are quick-look picks: check them
+against the log before trusting them.
 
 Defaults: GRclean 20, GRshale 120, RHOma 2.65, RHOfl 1.0, a 1, m 2, n 2,
 Rw 0.05, cutoffs Vsh 0.40, PHIE 0.10, Sw 0.50. A LAS NULL is a missing value:
